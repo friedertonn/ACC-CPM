@@ -10,7 +10,7 @@
                                 ;       *                                                              *
                                 ;       *  ACC-BIOS fuer den AC1-2010                                  *
                                 ;       *                                                              *
-                                ;       *  11.11.2026                                                  *
+                                ;       *  27.12.2026                                                  *
                                 ;       *                                                              *
                                 ;       *  LW A: Praecitronic RAM-Disk 256 - 2048 KByte                *
                                 ;       *  LW B: Floppylaufwerk MFM1.6 780/800 KByte                   *
@@ -59,32 +59,43 @@
                                 ;
   FF80                          IV      EQU  0FF80H       ;Interrupt-Vektoren von 0xFF80 bis 0xFF9F
                                 ;
-                                        .PHASE BIOS
-                                ;
+                                ;Ohne Floppy liegen CCP + BDOS im letzten Track (255) der RAM-Disk.
+                                ;Dieser Track (8K) darf dann nicht fuer Dateien benutzt werden.
 	MACRO-80 3.44	09-Dec-81	PAGE	1-1
 
 
+                                ;
+                                IFDEF FLOPPY
+  0000                          RSV1K   EQU  0            ;reservierte 1K-Bloecke am RAM-Disk Ende
+  0000                          RSV2K   EQU  0            ;reservierte 2K-Bloecke am RAM-Disk Ende
+                                ELSE
+                                RSV1K   EQU  8
+                                RSV2K   EQU  4
+                                ENDIF
+                                ;
+                                        .PHASE BIOS
+                                ;
   E600    C3 E688                       JP   BOOT
   E603    C3 E733               BIOSWB: JP   WBOOT
-  E606    C3 F23F                       JP   CONST
-  E609    C3 F1E6                       JP   CONIN
-  E60C    C3 F06F                       JP   CONOUT
-  E60F    C3 F2B5                       JP   LIST
-  E612    C3 F2BB                       JP   PUNCH
-  E615    C3 F2BE                       JP   READER
-  E618    C3 E66A                       JP   HOME
-  E61B    C3 E641                       JP   SELDSK
-  E61E    C3 E66C                       JP   SETTRK
-  E621    C3 E665                       JP   SETSEC
-  E624    C3 E671                       JP   SETDMA
-  E627    C3 F2A4                       JP   READ
-  E62A    C3 F293                       JP   WRITE
-  E62D    C3 F2B8                       JP   LISTST
-  E630    C3 E660                       JP   SECTRN
+  E606    C3 F25F                       JP   CONST
+  E609    C3 F206                       JP   CONIN
+  E60C    C3 F08C                       JP   CONOUT
+  E60F    C3 F310                       JP   LIST
+  E612    C3 F316                       JP   PUNCH
+  E615    C3 F319                       JP   READER
+  E618    C3 E64B                       JP   HOME
+  E61B    C3 F2B3                       JP   SELDSK
+  E61E    C3 E64D                       JP   SETTRK
+  E621    C3 E646                       JP   SETSEC
+  E624    C3 E652                       JP   SETDMA
+  E627    C3 F2FF                       JP   READ
+  E62A    C3 F2EE                       JP   WRITE
+  E62D    C3 F313                       JP   LISTST
+  E630    C3 E641                       JP   SECTRN
                                 ;
   E633    43 50 4D 41                   DEFM 'CPMAC'      ;fuer PC/BC Progr.
   E637    43                    
-  E638    C3 F3FD                       JP   EXIT         ;EXIT-Kommando
+  E638    C3 F46A                       JP   EXIT         ;EXIT-Kommando
                                         IFDEF FLOPPY
   E63B    C3 E780                       JP   DISK         ;DISK-Umschaltung B: 780K <--> 800K
                                         ELSE
@@ -92,52 +103,30 @@
                                         ENDIF
   E63E    C3 0000                       JP   0000H        ;3. User-Befehl
                                 ;
-  E641    21 0000               SELDSK: LD   HL,0         ;HL=0 --> kein LW
-  E644    3A F423                       LD   A,(NDISK)    ;Anzahl der LW
-  E647    5F                            LD   E,A
-  E648    79                            LD   A,C          ;C = akt. LW
-  E649    BB                            CP   E
-  E64A    D0                            RET  NC           ;akt. LW >= NDISK
-  E64B    32 F424                       LD   (DRIVE),A    ;Merker fuer akt. LW
-  E64E    FE 00                         CP   0            ;RAM-Disk?
-  E650    28 04                         JR   Z,SELDS1
-                                        IFDEF FLOPPY
-  E652    3D                            DEC  A
-  E653    32 EAC5                       LD   (UNIT),A     ;Floppy-Drive 0=780K, 1=800K
-                                        ENDIF
-  E656    69                    SELDS1: LD   L,C
-  E657    29                            ADD  HL,HL
-  E658    29                            ADD  HL,HL
-  E659    29                            ADD  HL,HL
-  E65A    29                            ADD  HL,HL
-  E65B    11 F36D                       LD   DE,DPH
-  E65E    19                            ADD  HL,DE        ;zugeordneter DPH --> HL
-  E65F    C9                            RET
+  E641    26 00                 SECTRN: LD   H,0          ;CP/A-Routine fuer 8 Bit
+  E643    69                            LD   L,C
+  E644    23                            INC  HL
+  E645    C9                            RET
                                 ;
-  E660    26 00                 SECTRN: LD   H,0          ;CP/A-Routine fuer 8 Bit
-  E662    69                            LD   L,C
-  E663    23                            INC  HL
-  E664    C9                            RET
+  E646    79                    SETSEC: LD   A,C
+  E647    32 EADB                       LD   (SECTOR),A
+  E64A    C9                            RET
                                 ;
-  E665    79                    SETSEC: LD   A,C
-  E666    32 EABE                       LD   (SECTOR),A
-  E669    C9                            RET
+  E64B    0E 00                 HOME:   LD   C,0
+  E64D    79                    SETTRK: LD   A,C
+  E64E    32 EAE3                       LD   (TRACK),A
+  E651    C9                            RET
                                 ;
-  E66A    0E 00                 HOME:   LD   C,0
-	MACRO-80 3.44	09-Dec-81	PAGE	1-2
-
-
-  E66C    79                    SETTRK: LD   A,C
-  E66D    32 EAC6                       LD   (TRACK),A
-  E670    C9                            RET
+  E652    ED 43 EADC            SETDMA: LD   (DMA),BC
+  E656    C9                            RET
                                 ;
-  E671    ED 43 EABF            SETDMA: LD   (DMA),BC
-  E675    C9                            RET
-                                ;
-  E676                          PLATZ:  DEFS BIOS+80H-PLATZ-5,0
+  E657                          PLATZ:  DEFS BIOS+80H-PLATZ-5,0
                                 ;
   E67B    00                    TZ:     DEFB 0            ;Fuellstand Tastaturpuffer
   E67C    E680                  TZOUT:  DEFW TAPU         ;Ausgabezeiger
+	MACRO-80 3.44	09-Dec-81	PAGE	1-2
+
+
   E67E    E680                  TZIN:   DEFW TAPU         ;Eingabezeiger
   E680                          TAPU:   DEFS 8,0          ;Tastatur-Ringpuffer
                                 ;
@@ -159,7 +148,7 @@
   E691    11 FF01        C              LD   DE,0FF01H
   E694    01 009F        C              LD   BC,9FH
   E697    ED B0          C              LDIR
-  E699    21 F247        C              LD   HL,ISRTAS    ;Einsprungpunkt PIO1-Tastatur-Interrupt
+  E699    21 F267        C              LD   HL,ISRTAS    ;Einsprungpunkt PIO1-Tastatur-Interrupt
   E69C    22 FF88        C              LD   (IV+8),HL    ;auf Adr. 0FF88h eintragen
                          C      ;
   E69F    ED 5E          C              IM   2            ;Bitmode Interrupt
@@ -187,42 +176,42 @@
   E6C8    3E DA          C              LD   A,0DAH       ;SCCH-Monitor Initialisierung
   E6CA    CB 9F          C              RES  3,A          ;ACC-Zeichensatz einschalten
   E6CC    D3 05          C              OUT  (PIO1BD),A
-	MACRO-80 3.44	09-Dec-81	PAGE	1-3
-
-
                          C      ;
   E6CE    3E 01          C              LD   A,CPMMOD
   E6D0    D3 1E          C              OUT  (MAP),A
                          C      ;
-  E6D2    21 F2E4        C              LD   HL,TEXT1     ;Systemueberschrift
-  E6D5    CD F2D3        C              CALL OUTTXT
-  E6D8    CD EFDC        C              CALL RDTEST       ;Kapazitaet der RAM-Disk bestimmen
-  E6DB    3A EEE5        C              LD   A,(RDSIZE)   ;RD-Size: 0=256K 1=512K 2=1024K 3=2048K
-  E6DE    21 F3EE        C              LD   HL,DP2048    ;DPB 2048K RAM-Disk
-  E6E1    DD 21 F332     C              LD   IX,TEXT1D    ;Text: "A:RAM-Disk 2048K"
+  E6D2    21 F351        C              LD   HL,TEXT1     ;Systemueberschrift
+  E6D5    CD F340        C              CALL OUTTXT
+  E6D8    CD EFF9        C              CALL RDTEST       ;Kapazitaet der RAM-Disk bestimmen
+  E6DB    3A EF02        C              LD   A,(RDSIZE)   ;RD-Size: 0=256K 1=512K 2=1024K 3=2048K
+  E6DE    21 F45B        C              LD   HL,DP2048    ;DPB 2048K RAM-Disk
+  E6E1    DD 21 F39F     C              LD   IX,TEXT1D    ;Text: "A:RAM-Disk 2048K"
   E6E5    FE 03          C              CP   3
+	MACRO-80 3.44	09-Dec-81	PAGE	1-3
+
+
   E6E7    28 1C          C              JR   Z,BOOT2
-  E6E9    21 F3DF        C              LD   HL,DP1024    ;DPB 1024K RAM-Disk
-  E6EC    DD 21 F32C     C              LD   IX,TEXT1C    ;Text: "A:RAM-Disk 1024K"
+  E6E9    21 F44C        C              LD   HL,DP1024    ;DPB 1024K RAM-Disk
+  E6EC    DD 21 F399     C              LD   IX,TEXT1C    ;Text: "A:RAM-Disk 1024K"
   E6F0    FE 02          C              CP   2
   E6F2    28 11          C              JR   Z,BOOT2
-  E6F4    21 F3D0        C              LD   HL,DP512     ;DPB 512K RAM-Disk
-  E6F7    DD 21 F327     C              LD   IX,TEXT1B    ;Text: "A:RAM-Disk 512K"
+  E6F4    21 F43D        C              LD   HL,DP512     ;DPB 512K RAM-Disk
+  E6F7    DD 21 F394     C              LD   IX,TEXT1B    ;Text: "A:RAM-Disk 512K"
   E6FB    FE 01          C              CP   1
   E6FD    28 06          C              JR   Z,BOOT2
-  E6FF    DD 21 F322     C              LD   IX,TEXT1A    ;Text: "A:RAM-Disk 256K"
+  E6FF    DD 21 F38F     C              LD   IX,TEXT1A    ;Text: "A:RAM-Disk 256K"
   E703    18 08          C              JR   BOOT3        ;256K RAM-Disk, kein LDIR
                          C      ;        
-  E705    11 F39D        C      BOOT2:  LD   DE,DPB0
+  E705    11 F40A        C      BOOT2:  LD   DE,DPB0
   E708    01 000F        C              LD   BC,15
   E70B    ED B0          C              LDIR
   E70D    DD E5          C      BOOT3:  PUSH IX           ;RAM-Disk Text --> HL
   E70F    E1             C              POP  HL
-  E710    CD F2D3        C              CALL OUTTXT
-  E713    21 F338        C              LD   HL,TEXT1E    ;Text: "B:Floppy 780K ..."
-  E716    CD F2D3        C              CALL OUTTXT
+  E710    CD F340        C              CALL OUTTXT
+  E713    21 F3A5        C              LD   HL,TEXT1E    ;Text: "B:Floppy 780K ..."
+  E716    CD F340        C              CALL OUTTXT
                          C      ;
-  E719    CD EF2A        C              CALL INITRD       ;RAM-Disk Initialisierung
+  E719    CD EF47        C              CALL INITRD       ;RAM-Disk Initialisierung
                          C              IFNDEF FLOPPY
                          C              CALL CCPWR        ;CCP + BDOS --> RAM-Disk
                          C              ENDIF             ;bei jedem BOOT ausgef.
@@ -231,7 +220,7 @@
   E71D    32 0003        C              LD   (IOBYTE),A   ;IOBYTE
   E720    32 0004        C              LD   (LWBYTE),A   ;akt. LW
                          C              IFDEF FLOPPY
-  E723    32 EADE        C              LD   (BLTEST),A   ;HST-Kennung ruecksetzen
+  E723    32 EAFB        C              LD   (BLTEST),A   ;HST-Kennung ruecksetzen
                          C              ENDIF
                          C      ;
                          C      ; den FileCommander von 7600h auf 100h kopieren
@@ -245,14 +234,11 @@
   E733    F3             C      WBOOT:  DI
   E734    31 0080        C              LD   SP,80H
                          C              IFDEF FLOPPY
-  E737    CD E8C7        C              CALL WRITE4       ;alten HST-Sector schr.
+  E737    CD E8D1        C              CALL WRITE4       ;alten HST-Sector schr.
                          C              ENDIF
-  E73A    CD EFBA        C              CALL CCPRD        ;CCP + BDOS laden
-  E73D    3A F423        C              LD   A,(NDISK)    ;Anzahl der LW
+  E73A    CD EFD7        C              CALL CCPRD        ;CCP + BDOS laden
+  E73D    3A F490        C              LD   A,(NDISK)    ;Anzahl der LW
   E740    4F             C              LD   C,A
-	MACRO-80 3.44	09-Dec-81	PAGE	1-4
-
-
   E741    3A 0004        C              LD   A,(LWBYTE)
   E744    E6 0F          C              AND  0FH          ;LW testen
   E746    B9             C              CP   C
@@ -262,8 +248,11 @@
   E74E    32 0004        C              LD   (LWBYTE),A
   E751    AF             C      WBOOT1: XOR  A
                          C              IFDEF FLOPPY
-  E752    32 EAC4        C              LD   (CTAB),A     ;letzter FDC-Befehl
+  E752    32 EAE1        C              LD   (CTAB),A     ;letzter FDC-Befehl
                          C              ENDIF
+	MACRO-80 3.44	09-Dec-81	PAGE	1-4
+
+
   E755    3E C3          C              LD   A,0C3H
   E757    32 0000        C              LD   (0),A        ;JP WBOOT eintragen
   E75A    21 E603        C              LD   HL,BIOSWB
@@ -272,10 +261,10 @@
   E763    21 D806        C              LD   HL,BDOS
   E766    22 0006        C              LD   (6),HL
   E769    32 0038        C              LD   (38H),A      ;JP ERROR eintragen
-  E76C    21 F2C7        C              LD   HL,ERROR
+  E76C    21 F334        C              LD   HL,ERROR
   E76F    22 0039        C              LD   (39H),HL
   E772    01 0080        C              LD   BC,80H
-  E775    CD E671        C              CALL SETDMA       ;DMA --> 80H
+  E775    CD E652        C              CALL SETDMA       ;DMA --> 80H
   E778    3A 0004        C              LD   A,(LWBYTE)
   E77B    4F             C              LD   C,A          ;aktuelles LW
   E77C    FB             C              EI
@@ -301,21 +290,18 @@
   E78C    CB 47          C              BIT  0,A
   E78E    28 03          C              JR   Z,DISK1
   E790    21 E7BD        C              LD   HL,DPB780
-  E793    11 F3AE        C      DISK1:  LD   DE,DPB1      ;Disk Parameter Block LW B:
+  E793    11 F41B        C      DISK1:  LD   DE,DPB1      ;Disk Parameter Block LW B:
   E796    01 0011        C              LD   BC,17
   E799    ED B0          C              LDIR
   E79B    21 E7CE        C              LD   HL,DSK800    ;800K Floppy-Disk
   E79E    FE 00          C              CP   0
   E7A0    28 03          C              JR   Z,DISK2
   E7A2    21 E7E5        C              LD   HL,DSK780    ;780K Floppy-Disk
-  E7A5    CD F2D3        C      DISK2:  CALL OUTTXT
+  E7A5    CD F340        C      DISK2:  CALL OUTTXT
   E7A8    C3 E733        C              JP   WBOOT        ;Warmstart
                          C      ;
   E7AB    01             C      DSKSET: DEFB 1            ;beim Kaltstart: 780K
                          C      ;
-	MACRO-80 3.44	09-Dec-81	PAGE	1-5
-
-
   E7AC    0050           C      DPB800: DEFW 80           ;80 Sectoren/Track
   E7AE    04             C              DEFB 4            ;Blockgroesse = 2 Kbyte
   E7AF    0F             C              DEFB 15
@@ -327,6 +313,9 @@
   E7B9    0000           C              DEFW 0            ;0 Kbyte System
                          C      ;
   E7BB    0000           C              DEFW 0
+	MACRO-80 3.44	09-Dec-81	PAGE	1-5
+
+
                          C      ;
   E7BD    0050           C      DPB780: DEFW 80           ;80 Sectoren/Track
   E7BF    04             C              DEFB 4            ;Blockgroesse = 2 Kbyte
@@ -364,7 +353,7 @@
                          C      ;       *                     *
                          C      ;       ***********************
                          C      ;
-                         C      ;14.11.2025
+                         C      ;26.12.2026
                          C      ;
                          C      ;Sectorberechnung Floppy
                          C      ;-----------------------
@@ -376,25 +365,25 @@
                          C      ;     Z=1 Sector weiter bearbeiten
                          C      ;
   0040                   C      CFDC    EQU  40H
-	MACRO-80 3.44	09-Dec-81	PAGE	1-6
-
-
   0041                   C      DFDC    EQU  41H
   0044                   C      DL175   EQU  44H          ;ehem. 48H
   0043                   C      AKWAIT  EQU  43H          ;ehem. 50H
                          C      ;
-  E7FC    21 EABE        C      CPSEC:  LD   HL,SECTOR
+  E7FC    21 EADB        C      CPSEC:  LD   HL,SECTOR
   E7FF    E5             C              PUSH HL
-  E800    3A EAC9        C              LD   A,(N)        ;Diskettenformat
+  E800    3A EAE6        C              LD   A,(N)        ;Diskettenformat
   E803    4F             C              LD   C,A
   E804    47             C              LD   B,A          ;Maske errechnen
   E805    AF             C              XOR  A
   E806    37             C      CPSEC1: SCF
+	MACRO-80 3.44	09-Dec-81	PAGE	1-6
+
+
   E807    17             C              RLA
   E808    10 FC          C              DJNZ CPSEC1
   E80A    35             C              DEC  (HL)
   E80B    A6             C              AND  (HL)         ;n. Sec. im Diskblock
-  E80C    21 EA61        C              LD   HL,FDMA-80H  ;FDMA-Zeiger ber.
+  E80C    21 EA7E        C              LD   HL,FDMA-80H  ;FDMA-Zeiger ber.
   E80F    11 0080        C              LD   DE,80H
   E812    47             C              LD   B,A          ;n. Sector im FDMA
   E813    04             C              INC  B
@@ -412,9 +401,9 @@
                          C      ;--------------
                          C      ;
   E820    4F             C              LD   C,A
-  E821    3A EACA        C              LD   A,(EOT)      ;DSectoren je Spur
+  E821    3A EAE7        C              LD   A,(EOT)      ;DSectoren je Spur
   E824    3D             C              DEC  A
-  E825    21 EAC8        C              LD   HL,SECTR
+  E825    21 EAE5        C              LD   HL,SECTR
   E828    91             C              SUB  C
   E829    30 04          C              JR   NC,INHEAD    ;Kopf 1
   E82B    2F             C              CPL               ;bitweise negieren
@@ -432,34 +421,34 @@
   E839    CB 20          C              SLA  B
   E83B    2B             C              DEC  HL
   E83C    2B             C              DEC  HL           ;UNIT
-  E83D    3A EAC5        C              LD   A,(UNIT)
+  E83D    3A EAE2        C              LD   A,(UNIT)
   E840    E6 03          C              AND  3            ;Maske fuer LW 1-4
   E842    B0             C              OR   B
   E843    77             C              LD   (HL),A       ;Kopf n, LW x
   E844    F1             C              POP  AF
   E845    C9             C              RET
                          C      ;
-	MACRO-80 3.44	09-Dec-81	PAGE	1-7
-
-
                          C      ;Vergleich letzter LW-Zugriff
                          C      ;----------------------------
                          C      ;
-  E846    21 EAC4        C      CPLW:   LD   HL,CTAB      ;Vergl. Operation
+  E846    21 EAE1        C      CPLW:   LD   HL,CTAB      ;Vergl. Operation
   E849    BE             C              CP   (HL)
   E84A    20 21          C              JR   NZ,CPLW1
-  E84C    21 EAC4        C      CPLW3:  LD   HL,CTAB
-  E84F    11 EACE        C              LD   DE,RESLT     ;Vergleich LW
+  E84C    21 EAE1        C      CPLW3:  LD   HL,CTAB
+  E84F    11 EAEB        C              LD   DE,RESLT     ;Vergleich LW
   E852    1A             C              LD   A,(DE)
   E853    23             C              INC  HL
   E854    AE             C              XOR  (HL)
+	MACRO-80 3.44	09-Dec-81	PAGE	1-7
+
+
   E855    E6 03          C              AND  3            ;nur Bit 0 und 1 vergl.
   E857    20 14          C              JR   NZ,CPLW1
   E859    23             C              INC  HL           ;Vergleich Spur
   E85A    13             C              INC  DE
   E85B    13             C              INC  DE
   E85C    13             C              INC  DE
-  E85D    3A EAD3        C              LD   A,(RESLT+5)  ;Sector+1
+  E85D    3A EAF0        C              LD   A,(RESLT+5)  ;Sector+1
   E860    3D             C              DEC  A            ;1. Sec. der next Spur?
   E861    1A             C              LD   A,(DE)
   E862    20 01          C              JR   NZ,CPLW2
@@ -478,355 +467,372 @@
                          C      ;----------------
                          C      ;
   E86F    F3             C      WRFLO:  DI
-  E870    ED 73 F5C9     C              LD   (SAVSTK),SP
-  E874    31 F649        C              LD   SP,BIOSTK
+  E870    ED 73 F656     C              LD   (SAVSTK),SP
+  E874    31 F6D6        C              LD   SP,BIOSTK
   E877    E5             C              PUSH HL
   E878    D5             C              PUSH DE
   E879    C5             C              PUSH BC
   E87A    C5             C              PUSH BC           ;C=1->Direktory schreiben
-  E87B    CD EA21        C              CALL INITFL       ;Floppy initialisieren
-  E87E    AF             C              XOR  A            ;Fehlermeldung loeschen
-  E87F    32 EADF        C              LD   (RWTEST),A
+  E87B    AF             C              XOR  A            ;Fehlermeldung loeschen
+  E87C    32 EAFC        C              LD   (RWTEST),A   ;(vor INITFL, dort evtl. WRITE4)
+  E87F    CD EA38        C              CALL INITFL       ;Floppy initialisieren
   E882    CD E7FC        C              CALL CPSEC        ;Vergleich Sector
   E885    D5             C              PUSH DE           ;Position im HST-Puffer
   E886    06 00          C              LD   B,0
   E888    28 01          C              JR   Z,WRITE1     ;gleicher Sector
   E88A    04             C              INC  B
   E88B    CD E84C        C      WRITE1: CALL CPLW3        ;restl. Verleich
-  E88E    3A EADE        C              LD   A,(BLTEST)
+  E88E    3A EAFB        C              LD   A,(BLTEST)
   E891    B7             C              OR   A
   E892    28 07          C              JR   Z,WRITE2     ;nicht schr. aber lesen
   E894    78             C              LD   A,B
   E895    B7             C              OR   A            ;neuer HST-Sector?
-  E896    28 16          C              JR   Z,WRITE3     ;weder lesen noch schr.
-  E898    CD E8C7        C              CALL WRITE4       ;alten HST-Sector schr.
-  E89B    CD EA7A        C      WRITE2: CALL R8272        ;neuen HST-Sector lesen
-  E89E    21 EAC4        C              LD   HL,CTAB      ;Werte merken
+  E896    28 1C          C              JR   Z,WRITE3     ;weder lesen noch schr.
+  E898    CD E8D1        C              CALL WRITE4       ;alten HST-Sector schr.
+  E89B    CD EA94        C      WRITE2: CALL R8272        ;neuen HST-Sector lesen
+  E89E    3A EAE1        C              LD   A,(CTAB)     ;0 = Lesefehler, Puffer ungueltig
+  E8A1    B7             C              OR   A
+  E8A2    28 29          C              JR   Z,WRERR      ;nicht zurueckschreiben!
+  E8A4    21 EAE1        C              LD   HL,CTAB      ;Werte merken
+  E8A7    11 EAF2        C              LD   DE,CTAB2
+  E8AA    01 0009        C              LD   BC,9         ;9 Kommandobytes
+  E8AD    ED B0          C              LDIR
+  E8AF    3E 01          C              LD   A,1
+  E8B1    32 EAFB        C              LD   (BLTEST),A   ;Kennung ruecksetzen
+  E8B4    D1             C      WRITE3: POP  DE           ;Pos. im HST-Sector
+  E8B5    2A EADC        C              LD   HL,(DMA)
+  E8B8    01 0080        C              LD   BC,80H
 	MACRO-80 3.44	09-Dec-81	PAGE	1-8
 
 
-  E8A1    11 EAD5        C              LD   DE,CTAB2
-  E8A4    01 0009        C              LD   BC,9         ;9 Kommandobytes
-  E8A7    ED B0          C              LDIR
-  E8A9    3E 01          C              LD   A,1
-  E8AB    32 EADE        C              LD   (BLTEST),A   ;Kennung ruecksetzen
-  E8AE    D1             C      WRITE3: POP  DE           ;Pos. im HST-Sector
-  E8AF    2A EABF        C              LD   HL,(DMA)
-  E8B2    01 0080        C              LD   BC,80H
-  E8B5    ED B0          C              LDIR
-  E8B7    F1             C              POP  AF           ;C=1 bei UP-Aufruf?
-  E8B8    DC E8C7        C              CALL C,WRITE4
-  E8BB    3A EADF        C              LD   A,(RWTEST)   ;fuer Fehlertest
-  E8BE    C1             C              POP  BC
-  E8BF    D1             C              POP  DE
-  E8C0    E1             C              POP  HL
-  E8C1    ED 7B F5C9     C              LD   SP,(SAVSTK)
-  E8C5    FB             C              EI
-  E8C6    C9             C              RET
+  E8BB    ED B0          C              LDIR
+  E8BD    F1             C              POP  AF           ;C=1 bei UP-Aufruf?
+  E8BE    DC E8D1        C              CALL C,WRITE4
+  E8C1    3A EAFC        C      WRITE5: LD   A,(RWTEST)   ;fuer Fehlertest
+  E8C4    C1             C              POP  BC
+  E8C5    D1             C              POP  DE
+  E8C6    E1             C              POP  HL
+  E8C7    ED 7B F656     C              LD   SP,(SAVSTK)
+  E8CB    FB             C              EI
+  E8CC    C9             C              RET
+                         C      ;
+  E8CD    D1             C      WRERR:  POP  DE           ;Stack bereinigen
+  E8CE    F1             C              POP  AF
+  E8CF    18 F0          C              JR   WRITE5       ;Rueckkehr mit Fehler
                          C      ;
                          C      ;HST-Sector schreiben
                          C      ;--------------------
                          C      ;
-  E8C7    3A EADE        C      WRITE4: LD   A,(BLTEST)   ;Kennungstest
-  E8CA    B7             C              OR   A
-  E8CB    C8             C              RET  Z            ;nicht schreiben
-  E8CC    21 EAD5        C              LD   HL,CTAB2     ;Werte letzter HST-Sec.
-  E8CF    22 EAC1        C              LD   (FDCCOM),HL
-  E8D2    CD EA73        C              CALL W8272        ;phys. Schreiben
-  E8D5    21 EADE        C              LD   HL,BLTEST
-  E8D8    36 00          C              LD   (HL),0       ;Kennung setzen
-  E8DA    21 EAC4        C              LD   HL,CTAB      ;mit neuen Werten
-  E8DD    22 EAC1        C              LD   (FDCCOM),HL  ;weiterarbeiten
-  E8E0    C9             C              RET
+  E8D1    3A EAFB        C      WRITE4: LD   A,(BLTEST)   ;Kennungstest
+  E8D4    B7             C              OR   A
+  E8D5    C8             C              RET  Z            ;nicht schreiben
+  E8D6    21 EAF2        C              LD   HL,CTAB2     ;Werte letzter HST-Sec.
+  E8D9    22 EADE        C              LD   (FDCCOM),HL
+  E8DC    CD EA8D        C              CALL W8272        ;phys. Schreiben
+  E8DF    21 EAFB        C              LD   HL,BLTEST
+  E8E2    36 00          C              LD   (HL),0       ;Kennung setzen
+  E8E4    21 EAE1        C              LD   HL,CTAB      ;mit neuen Werten
+  E8E7    22 EADE        C              LD   (FDCCOM),HL  ;weiterarbeiten
+  E8EA    C9             C              RET
                          C      ;
                          C      ;Sector lesen
                          C      ;------------
                          C      ;
-  E8E1    F3             C      RDFLO:  DI
-  E8E2    ED 73 F5C9     C              LD   (SAVSTK),SP
-  E8E6    31 F649        C              LD   SP,BIOSTK
-  E8E9    E5             C              PUSH HL
-  E8EA    D5             C              PUSH DE
-  E8EB    C5             C              PUSH BC
-  E8EC    CD EA21        C              CALL INITFL       ;Floppy initialisieren
-  E8EF    CD E8C7        C              CALL WRITE4       ;HST-Sec. schr. (A=0 bei
-  E8F2    32 EADF        C              LD   (RWTEST),A   ;fehlerfreiem schreiben)
-  E8F5    CD E7FC        C              CALL CPSEC
-  E8F8    D5             C              PUSH DE
-  E8F9    06 00          C              LD   B,0
-  E8FB    28 01          C              JR   Z,READ1
-  E8FD    04             C              INC  B
-  E8FE    3E 46          C      READ1:  LD   A,46H
-  E900    CD E846        C              CALL CPLW
-  E903    78             C              LD   A,B
-  E904    B7             C              OR   A
-  E905    C4 EA7A        C              CALL NZ,R8272
-  E908    E1             C              POP  HL
-  E909    ED 5B EABF     C              LD   DE,(DMA)
-  E90D    01 0080        C              LD   BC,80H
-  E910    ED B0          C              LDIR
+  E8EB    F3             C      RDFLO:  DI
+  E8EC    ED 73 F656     C              LD   (SAVSTK),SP
+  E8F0    31 F6D6        C              LD   SP,BIOSTK
+  E8F3    E5             C              PUSH HL
+  E8F4    D5             C              PUSH DE
+  E8F5    C5             C              PUSH BC
+  E8F6    AF             C              XOR  A            ;Fehlermeldung loeschen
+  E8F7    32 EAFC        C              LD   (RWTEST),A
+  E8FA    CD EA38        C              CALL INITFL       ;Floppy initialisieren
+  E8FD    CD E8D1        C              CALL WRITE4       ;HST-Sec. schr. (Fehler --> RWTEST)
+  E900    CD E7FC        C              CALL CPSEC
+  E903    D5             C              PUSH DE
+  E904    06 00          C              LD   B,0
+  E906    28 01          C              JR   Z,READ1
+  E908    04             C              INC  B
+  E909    3E 46          C      READ1:  LD   A,46H
+  E90B    CD E846        C              CALL CPLW
+  E90E    78             C              LD   A,B
+  E90F    B7             C              OR   A
+  E910    C4 EA94        C              CALL NZ,R8272
+  E913    E1             C              POP  HL
+  E914    ED 5B EADC     C              LD   DE,(DMA)
+  E918    01 0080        C              LD   BC,80H
+  E91B    ED B0          C              LDIR
+  E91D    3A EAFC        C              LD   A,(RWTEST)
+  E920    C1             C              POP  BC
+  E921    D1             C              POP  DE
 	MACRO-80 3.44	09-Dec-81	PAGE	1-9
 
 
-  E912    3A EADF        C              LD   A,(RWTEST)
-  E915    C1             C              POP  BC
-  E916    D1             C              POP  DE
-  E917    E1             C              POP  HL
-  E918    ED 7B F5C9     C              LD   SP,(SAVSTK)
-  E91C    FB             C              EI
-  E91D    C9             C              RET
+  E922    E1             C              POP  HL
+  E923    ED 7B F656     C              LD   SP,(SAVSTK)
+  E927    FB             C              EI
+  E928    C9             C              RET
                          C      ;
                          C      ;Motor einschalten
                          C      ;-----------------
                          C      ;
-  E91E    E5             C      MOTON:  PUSH HL
-  E91F    21 EAC3        C              LD   HL,STREG
-  E922    3A EADE        C              LD   A,(BLTEST)   ;Kennungstest
-  E925    B7             C              OR   A
-  E926    28 05          C              JR   Z,HSTRD      ;(neuen) Hostsector lesen
-  E928    3A EAD6        C              LD   A,(CTAB2+1)  ;(alten) Hostsector schreiben
-  E92B    18 03          C              JR   HSTWR
-  E92D    3A EAC5        C      HSTRD:  LD   A,(UNIT)
-  E930    CB 47          C      HSTWR:  BIT  0,A          ;2 phys. LW
-  E932    20 04          C              JR   NZ,MOTOR1
-  E934    CB C6          C              SET  0,(HL)
-  E936    18 02          C              JR   MOTOR0
-  E938    CB DE          C      MOTOR1: SET  3,(HL)
-  E93A    7E             C      MOTOR0: LD   A,(HL)
-  E93B    D3 44          C              OUT  (DL175),A
-  E93D    E1             C              POP  HL
-  E93E    CD EA14        C      ONLOOP: CALL REGDEL
-  E941    01 0204        C              LD   BC,0204H     ;LW-Status
-  E944    CD E999        C              CALL WCOM
-  E947    CD E9AF        C              CALL DELAY
-  E94A    DB 41          C              IN   A,(DFDC)     ;ST3
-  E94C    CB 6F          C              BIT  5,A          ;LW ready?
-  E94E    28 EE          C              JR   Z,ONLOOP     ;Drehzahl zu klein
-  E950    C9             C              RET
+  E929    E5             C      MOTON:  PUSH HL
+  E92A    21 EAE0        C              LD   HL,STREG
+  E92D    3A EAFB        C              LD   A,(BLTEST)   ;Kennungstest
+  E930    B7             C              OR   A
+  E931    28 05          C              JR   Z,HSTRD      ;(neuen) Hostsector lesen
+  E933    3A EAF3        C              LD   A,(CTAB2+1)  ;(alten) Hostsector schreiben
+  E936    18 03          C              JR   HSTWR
+  E938    3A EAE2        C      HSTRD:  LD   A,(UNIT)
+  E93B    CB 47          C      HSTWR:  BIT  0,A          ;2 phys. LW
+  E93D    20 04          C              JR   NZ,MOTOR1
+  E93F    CB C6          C              SET  0,(HL)
+  E941    18 02          C              JR   MOTOR0
+  E943    CB DE          C      MOTOR1: SET  3,(HL)
+  E945    7E             C      MOTOR0: LD   A,(HL)
+  E946    D3 44          C              OUT  (DL175),A
+  E948    E1             C              POP  HL
+  E949    11 1200        C              LD   DE,1200H     ;Timeout, ca. 10 s bei 2 MHz
+  E94C    CD EA2B        C      ONLOOP: CALL REGDEL
+  E94F    01 0204        C              LD   BC,0204H     ;LW-Status
+  E952    CD E9B0        C              CALL WCOM
+  E955    CD E9C6        C              CALL DELAY
+  E958    DB 41          C              IN   A,(DFDC)     ;ST3
+  E95A    CB 6F          C              BIT  5,A          ;LW ready?
+  E95C    C0             C              RET  NZ           ;ja
+  E95D    1B             C              DEC  DE           ;Drehzahl zu klein
+  E95E    7A             C              LD   A,D
+  E95F    B3             C              OR   E
+  E960    20 EA          C              JR   NZ,ONLOOP
+  E962    C3 F31C        C              JP   DERROR       ;keine Diskette / LW nicht bereit
                          C      ;
                          C      ;Motor ausschalten
                          C      ;-----------------
                          C      ;
-  E951    E5             C      MOTOFF: PUSH HL
-  E952    21 EAC3        C              LD   HL,STREG
-  E955    CB 86          C              RES  0,(HL)
-  E957    CB 9E          C              RES  3,(HL)
-  E959    7E             C              LD   A,(HL)
-  E95A    D3 44          C              OUT  (DL175),A
-  E95C    E1             C              POP  HL
-  E95D    C9             C              RET
+  E965    E5             C      MOTOFF: PUSH HL
+  E966    21 EAE0        C              LD   HL,STREG
+  E969    CB 86          C              RES  0,(HL)
+  E96B    CB 9E          C              RES  3,(HL)
+  E96D    7E             C              LD   A,(HL)
+  E96E    D3 44          C              OUT  (DL175),A
+  E970    E1             C              POP  HL
+  E971    C9             C              RET
                          C      ;
                          C      ;Precompensation einschalten
                          C      ;---------------------------
                          C      ;
-  E95E    E5             C      PRECOM: PUSH HL           ;nicht genutzt
-  E95F    21 EAC3        C              LD   HL,STREG
-  E962    CB D6          C              SET  2,(HL)
-  E964    7E             C              LD   A,(HL)
-  E965    D3 44          C              OUT  (DL175),A
-  E967    E1             C              POP  HL
-  E968    C9             C              RET
-                         C      ;
-                         C      ;Laufwerksstatus pruefen
+  E972    E5             C      PRECOM: PUSH HL           ;nicht genutzt
+  E973    21 EAE0        C              LD   HL,STREG
+  E976    CB D6          C              SET  2,(HL)
+  E978    7E             C              LD   A,(HL)
+  E979    D3 44          C              OUT  (DL175),A
+  E97B    E1             C              POP  HL
+  E97C    C9             C              RET
 	MACRO-80 3.44	09-Dec-81	PAGE	1-10
 
 
+                         C      ;
+                         C      ;Laufwerksstatus pruefen
                          C      ;-----------------------
                          C      ;Kommando:04H+UNIT
                          C      ;
                          C      ;OUT:Statusregister 3
                          C      ;(FAULT,WP,RDY,TO,TS,HD,US1,US0)
                          C      ;
-  E969    01 0204        C      SDS:    LD   BC,0204H
-  E96C    CD E999        C              CALL WCOM         ;Kommando schreiben
-  E96F    CD E9B6        C              CALL RBYTE        ;1 Byte lesen
-  E972    C9             C              RET
+  E97D    01 0204        C      SDS:    LD   BC,0204H
+  E980    CD E9B0        C              CALL WCOM         ;Kommando schreiben
+  E983    CD E9CD        C              CALL RBYTE        ;1 Byte lesen
+  E986    C9             C              RET
                          C      ;
                          C      ;Spur einstellen
                          C      ;---------------
                          C      ;Kommando:0FH+UNIT+TRACK
                          C      ;
-  E973    3A EAC6        C      SEEK:   LD   A,(TRACK)    ;>Spur 80?
-  E976    FE 50          C              CP   80
-  E978    D2 F2C1        C              JP   NC,DERROR
-  E97B    01 030F        C              LD   BC,030FH
-  E97E    CD E98F        C              CALL RDY
-  E981    CD EA5F        C              CALL SENSE        ;Interruptst. pruefen
-  E984    DB 40          C      SKBSY:  IN   A,(CFDC)
-  E986    E6 0F          C              AND  0FH
-  E988    20 FA          C              JR   NZ,SKBSY
-  E98A    CB 60          C              BIT  4,B          ;>77 Spuren?
-  E98C    20 E5          C              JR   NZ,SEEK
-  E98E    C9             C              RET
+  E987    2A EADE        C      SEEK:   LD   HL,(FDCCOM)  ;Spur des aktiven Kommandos
+  E98A    23             C              INC  HL           ;(CTAB oder CTAB2)
+  E98B    23             C              INC  HL
+  E98C    7E             C              LD   A,(HL)       ;>Spur 80?
+  E98D    FE 50          C              CP   80
+  E98F    D2 F31C        C              JP   NC,DERROR
+  E992    01 030F        C              LD   BC,030FH
+  E995    CD E9A6        C              CALL RDY
+  E998    CD EA79        C              CALL SENSE        ;Interruptst. pruefen
+  E99B    DB 40          C      SKBSY:  IN   A,(CFDC)
+  E99D    E6 0F          C              AND  0FH
+  E99F    20 FA          C              JR   NZ,SKBSY
+  E9A1    CB 60          C              BIT  4,B          ;>77 Spuren?
+  E9A3    20 E2          C              JR   NZ,SEEK
+  E9A5    C9             C              RET
                          C      ;
                          C      ;Kommando schreiben
                          C      ;------------------
                          C      ;
-  E98F    C5             C      RDY:    PUSH BC           ;LW betriebsfaehig?
-  E990    CD E969        C              CALL SDS          ;LW Status?
-  E993    C1             C              POP  BC
-  E994    CB 6F          C              BIT  5,A          ;Ready-Bit in Statreg.3
-  E996    CA F2C1        C              JP   Z,DERROR     ;Fehlermeldung
-  E999    2A EAC1        C      WCOM:   LD   HL,(FDCCOM)  ;Statustabelle
+  E9A6    C5             C      RDY:    PUSH BC           ;LW betriebsfaehig?
+  E9A7    CD E97D        C              CALL SDS          ;LW Status?
+  E9AA    C1             C              POP  BC
+  E9AB    CB 6F          C              BIT  5,A          ;Ready-Bit in Statreg.3
+  E9AD    CA F31C        C              JP   Z,DERROR     ;Fehlermeldung
+  E9B0    2A EADE        C      WCOM:   LD   HL,(FDCCOM)  ;Statustabelle
                          C      ;
                          C      ;IN: B - Anzahl der Kommandos
                          C      ;    C - 1. Kommando
                          C      ;
-  E99C    CD E9AF        C      WCOM1:  CALL DELAY
-  E99F    DB 40          C              IN   A,(CFDC)
-  E9A1    E6 C0          C              AND  0C0H
-  E9A3    FE 80          C              CP   80H          ;RQM, DIO=OUT
-  E9A5    20 F5          C              JR   NZ,WCOM1
-  E9A7    79             C              LD   A,C
-  E9A8    D3 41          C              OUT  (DFDC),A     ;Kommandoausgabe
-  E9AA    23             C              INC  HL
-  E9AB    4E             C              LD   C,(HL)
-  E9AC    10 EE          C              DJNZ WCOM1
-  E9AE    C9             C              RET
+  E9B3    CD E9C6        C      WCOM1:  CALL DELAY
+  E9B6    DB 40          C              IN   A,(CFDC)
+  E9B8    E6 C0          C              AND  0C0H
+  E9BA    FE 80          C              CP   80H          ;RQM, DIO=OUT
+  E9BC    20 F5          C              JR   NZ,WCOM1
+  E9BE    79             C              LD   A,C
+  E9BF    D3 41          C              OUT  (DFDC),A     ;Kommandoausgabe
+  E9C1    23             C              INC  HL
+  E9C2    4E             C              LD   C,(HL)
+  E9C3    10 EE          C              DJNZ WCOM1
+  E9C5    C9             C              RET
                          C      ;
                          C      ;Verzoegerung fuer Statusflag 8272
                          C      ;---------------------------------
-                         C      ;
-  E9AF    C5             C      DELAY:  PUSH BC
-  E9B0    06 0F          C              LD   B,0FH
-  E9B2    10 FE          C      DEL1:   DJNZ DEL1
-  E9B4    C1             C              POP  BC
 	MACRO-80 3.44	09-Dec-81	PAGE	1-11
 
 
-  E9B5    C9             C              RET
+                         C      ;
+  E9C6    C5             C      DELAY:  PUSH BC
+  E9C7    06 0F          C              LD   B,0FH
+  E9C9    10 FE          C      DEL1:   DJNZ DEL1
+  E9CB    C1             C              POP  BC
+  E9CC    C9             C              RET
                          C      ;
                          C      ;1 Byte lesen
                          C      ;------------
                          C      ;
-  E9B6    CD E9AF        C      RBYTE:  CALL DELAY
-  E9B9    CD E9DB        C              CALL IRDY
-  E9BC    DB 41          C              IN   A,(DFDC)
-  E9BE    C9             C              RET
+  E9CD    CD E9C6        C      RBYTE:  CALL DELAY
+  E9D0    CD E9F2        C              CALL IRDY
+  E9D3    DB 41          C              IN   A,(DFDC)
+  E9D5    C9             C              RET
                          C      ;
                          C      ;Lese 7 Resultat-Bytes
                          C      ;---------------------
                          C      ;
-  E9BF    06 07          C      RRSLT:  LD   B,7
-  E9C1    0E 41          C              LD   C,DFDC
-  E9C3    21 EACE        C              LD   HL,RESLT
-  E9C6    E5             C              PUSH HL
-  E9C7    DB 40          C      RRSLT1: IN   A,(CFDC)
-  E9C9    07             C              RLCA
-  E9CA    D2 E9C7        C              JP   NC,RRSLT1
-  E9CD    ED A2          C              INI
-  E9CF    07             C              RLCA
-  E9D0    D2 F2C1        C              JP   NC,DERROR
-  E9D3    C2 E9C7        C              JP   NZ,RRSLT1
-  E9D6    E1             C              POP  HL
-  E9D7    7E             C              LD   A,(HL)
-  E9D8    E6 C0          C              AND  0C0H
-  E9DA    C9             C              RET
+  E9D6    06 07          C      RRSLT:  LD   B,7
+  E9D8    0E 41          C              LD   C,DFDC
+  E9DA    21 EAEB        C              LD   HL,RESLT
+  E9DD    E5             C              PUSH HL
+  E9DE    DB 40          C      RRSLT1: IN   A,(CFDC)
+  E9E0    07             C              RLCA
+  E9E1    D2 E9DE        C              JP   NC,RRSLT1
+  E9E4    ED A2          C              INI
+  E9E6    07             C              RLCA
+  E9E7    D2 F31C        C              JP   NC,DERROR
+  E9EA    C2 E9DE        C              JP   NZ,RRSLT1
+  E9ED    E1             C              POP  HL
+  E9EE    7E             C              LD   A,(HL)
+  E9EF    E6 C0          C              AND  0C0H
+  E9F1    C9             C              RET
                          C      ;
                          C      ;Bereit fuer Dateneingabe?
                          C      ;-------------------------
                          C      ;
-  E9DB    DB 40          C      IRDY:   IN   A,(CFDC)
-  E9DD    07             C              RLCA
-  E9DE    30 FB          C              JR   NC,IRDY
-  E9E0    E6 80          C              AND  80H
-  E9E2    07             C              RLCA
-  E9E3    D8             C              RET  C            ;hier war frueher Schluss
-  E9E4    CD E951        C              CALL MOTOFF
-  E9E7    C3 F2C1        C              JP   DERROR
+  E9F2    DB 40          C      IRDY:   IN   A,(CFDC)
+  E9F4    07             C              RLCA
+  E9F5    30 FB          C              JR   NC,IRDY
+  E9F7    E6 80          C              AND  80H
+  E9F9    07             C              RLCA
+  E9FA    D8             C              RET  C            ;hier war frueher Schluss
+  E9FB    CD E965        C              CALL MOTOFF
+  E9FE    C3 F31C        C              JP   DERROR
                          C      ;
                          C      ;Initialisierungstabelle
                          C      ;-----------------------
                          C      ;
-  E9EA    E1             C      STAB:   DEFB 0E1H         ;XXXX-SRT, XXXX-HUT
-  E9EB    33             C              DEFB 33H          ;XXXXXXX-HLT, X-ND
+  EA01    E1             C      STAB:   DEFB 0E1H         ;XXXX-SRT, XXXX-HUT
+  EA02    33             C              DEFB 33H          ;XXXXXXX-HLT, X-ND
                          C      ;
                          C      ;Schreiben oder Lesen E*256 Bytes
                          C      ;--------------------------------
                          C      ;wird in RAM umgeladen
                          C      ;
-  E9EC    06 00          C      RW:     LD   B,0
-  E9EE    3A EACD        C              LD   A,(N2)
-  E9F1    5F             C              LD   E,A
-  E9F2    3A EAC3        C              LD   A,(STREG)
-  E9F5    CB CF          C              SET  1,A
-  E9F7    D3 44          C              OUT  (DL175),A    ;WAIT-Freigabe
-  E9F9    DB 40          C      RW1:    IN   A,(CFDC)
-  E9FB    07             C              RLCA
-  E9FC    D2 E9F9        C              JP   NC,RW1
+  EA03    06 00          C      RW:     LD   B,0
+  EA05    3A EAEA        C              LD   A,(N2)
+  EA08    5F             C              LD   E,A
+  EA09    3A EAE0        C              LD   A,(STREG)
 	MACRO-80 3.44	09-Dec-81	PAGE	1-12
 
 
-  E9FF    ED A2          C      MODE0:  INI
-  EA01    00             C              NOP
-  EA02    D3 43          C      RW2:    OUT  (AKWAIT),A   ;Aktivierung Wait
-  EA04    00             C              NOP
-  EA05    ED A2          C      MODE1:  INI
-  EA07    C2 EA02        C              JP   NZ,RW2
-  EA0A    1D             C              DEC  E
-  EA0B    C2 EA02        C              JP   NZ,RW2
-  EA0E    3A EAC3        C              LD   A,(STREG)
-  EA11    D3 44          C              OUT  (DL175),A    ;WAIT-Sperrung
-  EA13    C9             C              RET
+  EA0C    CB CF          C              SET  1,A
+  EA0E    D3 44          C              OUT  (DL175),A    ;WAIT-Freigabe
+  EA10    DB 40          C      RW1:    IN   A,(CFDC)
+  EA12    07             C              RLCA
+  EA13    D2 EA10        C              JP   NC,RW1
+  EA16    ED A2          C      MODE0:  INI
+  EA18    00             C              NOP
+  EA19    D3 43          C      RW2:    OUT  (AKWAIT),A   ;Aktivierung Wait
+  EA1B    00             C              NOP
+  EA1C    ED A2          C      MODE1:  INI
+  EA1E    C2 EA19        C              JP   NZ,RW2
+  EA21    1D             C              DEC  E
+  EA22    C2 EA19        C              JP   NZ,RW2
+  EA25    3A EAE0        C              LD   A,(STREG)
+  EA28    D3 44          C              OUT  (DL175),A    ;WAIT-Sperrung
+  EA2A    C9             C              RET
                          C      ;
                          C      ;Resultatregister bis Fertigmeldung lesen
                          C      ;----------------------------------------
                          C      ;
-  EA14    06 00          C      REGDEL: LD   B,0
-  EA16    10 FE          C      ZEIT1:  DJNZ ZEIT1
-  EA18    DB 40          C              IN   A,(CFDC)
-  EA1A    FE 80          C              CP   80H
-  EA1C    C8             C              RET  Z
-  EA1D    DB 41          C              IN   A,(DFDC)
-  EA1F    18 F3          C              JR   REGDEL
+  EA2B    06 00          C      REGDEL: LD   B,0
+  EA2D    10 FE          C      ZEIT1:  DJNZ ZEIT1
+  EA2F    DB 40          C              IN   A,(CFDC)
+  EA31    FE 80          C              CP   80H
+  EA33    C8             C              RET  Z
+  EA34    DB 41          C              IN   A,(DFDC)
+  EA36    18 F3          C              JR   REGDEL
                          C      ;
                          C      ;Treiberinitialisierung U8272 + Laufwerke
                          C      ;----------------------------------------
                          C      ;
-  EA21    3A F424        C      INITFL: LD   A,(DRIVE)    ;Floppy initialisieren
-  EA24    B7             C              OR   A            ;Drive_0 oder Drive_1 seletiert?
-  EA25    C8             C              RET  Z            ;nein
-  EA26    3D             C              DEC  A
-  EA27    20 08          C              JR   NZ,INITF1    ;--> Drive_1
-  EA29    3A EAE0        C              LD   A,(FLFLAG)
-  EA2C    CB 47          C              BIT  0,A          ;Drive_0 bereits initialisiert?
-  EA2E    C0             C              RET  NZ           ;ja
-  EA2F    18 06          C              JR   INITF2
-  EA31    3A EAE0        C      INITF1: LD   A,(FLFLAG)
-  EA34    CB 4F          C              BIT  1,A          ;Drive_1 bereits initialisiert?
-  EA36    C0             C              RET  NZ           ;ja
-  EA37    CD E91E        C      INITF2: CALL MOTON
-  EA3A    21 E9E9        C              LD   HL,STAB-1    ;Parameter laden
-  EA3D    01 0303        C              LD   BC,0303H     ;3 Kommandos
-  EA40    CD E99C        C              CALL WCOM1        ;03H+0E1H+33H
-  EA43    01 0207        C      INITF3: LD   BC,0207H     ;Spur 0 einstellen
-  EA46    CD E98F        C              CALL RDY          ;07H+UNIT --> Drive_0 / Drive_1
-  EA49    CD EA5F        C              CALL SENSE
-  EA4C    CB 60          C              BIT  4,B          ;Spur 0 erreicht?
-  EA4E    20 F3          C              JR   NZ,INITF3
-  EA50    CD E951        C              CALL MOTOFF
-  EA53    3A F424        C              LD   A,(DRIVE)    ;0x01 oder 0x02
-  EA56    4F             C              LD   C,A
-  EA57    3A EAE0        C              LD   A,(FLFLAG)
-  EA5A    B1             C              OR   C
-  EA5B    32 EAE0        C              LD   (FLFLAG),A   ;Init.-Flag setzen
-  EA5E    C9             C              RET
+  EA38    3A F491        C      INITFL: LD   A,(DRIVE)    ;Floppy initialisieren
+  EA3B    B7             C              OR   A            ;Drive_0 oder Drive_1 seletiert?
+  EA3C    C8             C              RET  Z            ;nein
+  EA3D    3D             C              DEC  A
+  EA3E    20 08          C              JR   NZ,INITF1    ;--> Drive_1
+  EA40    3A EAFD        C              LD   A,(FLFLAG)
+  EA43    CB 47          C              BIT  0,A          ;Drive_0 bereits initialisiert?
+  EA45    C0             C              RET  NZ           ;ja
+  EA46    18 06          C              JR   INITF2
+  EA48    3A EAFD        C      INITF1: LD   A,(FLFLAG)
+  EA4B    CB 4F          C              BIT  1,A          ;Drive_1 bereits initialisiert?
+  EA4D    C0             C              RET  NZ           ;ja
+  EA4E    CD E8D1        C      INITF2: CALL WRITE4       ;offenen HST-Sector (anderes LW) schr.
+  EA51    CD E929        C              CALL MOTON
+  EA54    21 EA00        C              LD   HL,STAB-1    ;Parameter laden
+  EA57    01 0303        C              LD   BC,0303H     ;3 Kommandos
+  EA5A    CD E9B3        C              CALL WCOM1        ;03H+0E1H+33H
+  EA5D    01 0207        C      INITF3: LD   BC,0207H     ;Spur 0 einstellen
+  EA60    CD E9A6        C              CALL RDY          ;07H+UNIT --> Drive_0 / Drive_1
+  EA63    CD EA79        C              CALL SENSE
+  EA66    CB 60          C              BIT  4,B          ;Spur 0 erreicht?
+  EA68    20 F3          C              JR   NZ,INITF3
+  EA6A    CD E965        C              CALL MOTOFF
+  EA6D    3A F491        C              LD   A,(DRIVE)    ;0x01 oder 0x02
+  EA70    4F             C              LD   C,A
+  EA71    3A EAFD        C              LD   A,(FLFLAG)
+  EA74    B1             C              OR   C
+  EA75    32 EAFD        C              LD   (FLFLAG),A   ;Init.-Flag setzen
+  EA78    C9             C              RET
+	MACRO-80 3.44	09-Dec-81	PAGE	1-13
+
+
                          C      ;
                          C      ;Pruefe Interruptstatus
                          C      ;----------------------
                          C      ;
-  EA5F    01 0108        C      SENSE:  LD   BC,0108H
-  EA62    CD E999        C              CALL WCOM         ;Kommando schreiben
-	MACRO-80 3.44	09-Dec-81	PAGE	1-13
-
-
-  EA65    CD E9B6        C              CALL RBYTE        ;Resultatregister 0
-  EA68    47             C              LD   B,A
-  EA69    FE 80          C              CP   80H
-  EA6B    C4 E9B6        C              CALL NZ,RBYTE     ;PCN holen
-  EA6E    CB 68          C              BIT  5,B          ;SEEK Ende?
-  EA70    28 ED          C              JR   Z,SENSE
-  EA72    C9             C              RET
+  EA79    01 0108        C      SENSE:  LD   BC,0108H
+  EA7C    CD E9B0        C              CALL WCOM         ;Kommando schreiben
+  EA7F    CD E9CD        C              CALL RBYTE        ;Resultatregister 0
+  EA82    47             C              LD   B,A
+  EA83    FE 80          C              CP   80H
+  EA85    C4 E9CD        C              CALL NZ,RBYTE     ;PCN holen
+  EA88    CB 68          C              BIT  5,B          ;SEEK Ende?
+  EA8A    28 ED          C              JR   Z,SENSE
+  EA8C    C9             C              RET
                          C      ;
                          C      ;Sector schreiben
                          C      ;----------------
@@ -835,71 +841,73 @@
                          C      ;akt. LW in (UNIT)
                          C      ;Ziel-/Quelladr. = FDMA
                          C      ;
-  EA73    11             C      W8272:  DEFB 11H          ;LD DE,...
-  EA74    ED A3          C              OUTI
-  EA76    3E 45          C              LD   A,45H        ;Schreibkommando
-  EA78    18 05          C              JR   RWIT
+  EA8D    11             C      W8272:  DEFB 11H          ;LD DE,...
+  EA8E    ED A3          C              OUTI
+  EA90    3E 45          C              LD   A,45H        ;Schreibkommando
+  EA92    18 05          C              JR   RWIT
                          C      ;
                          C      ;Sector lesen
                          C      ;------------
                          C      ;
-  EA7A    11             C      R8272:  DEFB 11H          ;LD DE,...
-  EA7B    ED A2          C              INI
-  EA7D    3E 46          C              LD   A,46H        ;Lesekommando
-  EA7F    32 EAC4        C      RWIT:   LD   (CTAB),A
-  EA82    ED 53 E9FF     C              LD   (MODE0),DE
-  EA86    ED 53 EA05     C              LD   (MODE1),DE
-  EA8A    CD E91E        C              CALL MOTON
-  EA8D    CD E973        C              CALL SEEK
-  EA90    06 0A          C              LD   B,10         ;10 Versuche
-  EA92    C5             C      RWOP:   PUSH BC
-  EA93    06 09          C              LD   B,9          ;9 Kommandobytes
-  EA95    3A EAC4        C              LD   A,(CTAB)
-  EA98    4F             C              LD   C,A
-  EA99    CD E98F        C              CALL RDY          ;Kommandoausgabe
-  EA9C    21 EAE1        C              LD   HL,FDMA
-  EA9F    0E 41          C              LD   C,DFDC       ;Kanal
-  EAA1    CD E9EC        C              CALL RW
+  EA94    11             C      R8272:  DEFB 11H          ;LD DE,...
+  EA95    ED A2          C              INI
+  EA97    3E 46          C              LD   A,46H        ;Lesekommando
+  EA99    32 EAE1        C      RWIT:   LD   (CTAB),A
+  EA9C    ED 53 EA16     C              LD   (MODE0),DE
+  EAA0    ED 53 EA1C     C              LD   (MODE1),DE
+  EAA4    CD E929        C              CALL MOTON
+  EAA7    CD E987        C              CALL SEEK
+  EAAA    06 0A          C              LD   B,10         ;10 Versuche
+  EAAC    C5             C      RWOP:   PUSH BC
+  EAAD    06 09          C              LD   B,9          ;9 Kommandobytes
+  EAAF    3A EAE1        C              LD   A,(CTAB)
+  EAB2    4F             C              LD   C,A
+  EAB3    CD E9A6        C              CALL RDY          ;Kommandoausgabe
+  EAB6    21 EAFE        C              LD   HL,FDMA
+  EAB9    0E 41          C              LD   C,DFDC       ;Kanal
+  EABB    CD EA03        C              CALL RW
                          C      ;
                          C      ;Ende-Impuls
                          C      ;
-  EAA4    3A EAC3        C              LD   A,(STREG)
-  EAA7    CB E7          C              SET  4,A
-  EAA9    D3 44          C              OUT  (DL175),A
-  EAAB    CD E9BF        C              CALL RRSLT
-  EAAE    C1             C              POP  BC
-  EAAF    28 04          C              JR   Z,RWEND
-  EAB1    10 DF          C              DJNZ RWOP
-  EAB3    3E 01          C              LD   A,1          ;ERROR
-  EAB5    21 EADF        C      RWEND:  LD   HL,RWTEST
-  EAB8    B6             C              OR   (HL)
-  EAB9    77             C              LD   (HL),A
-  EABA    CD E951        C              CALL MOTOFF
-  EABD    C9             C              RET
-                         C      ;
-  EABE    01             C      SECTOR: DEFB 1
-  EABF    0080           C      DMA:    DEFW 0080H
-  EAC1    EAC4           C      FDCCOM: DEFW CTAB
+  EABE    3A EAE0        C              LD   A,(STREG)
+  EAC1    CB E7          C              SET  4,A
+  EAC3    D3 44          C              OUT  (DL175),A
+  EAC5    CD E9D6        C              CALL RRSLT
+  EAC8    C1             C              POP  BC
+  EAC9    28 07          C              JR   Z,RWEND
+  EACB    10 DF          C              DJNZ RWOP
+  EACD    AF             C              XOR  A
+  EACE    32 EAE1        C              LD   (CTAB),A     ;Puffer ungueltig
+  EAD1    3C             C              INC  A            ;ERROR
+  EAD2    21 EAFC        C      RWEND:  LD   HL,RWTEST
 	MACRO-80 3.44	09-Dec-81	PAGE	1-14
 
 
-  EAC3    00             C      STREG:  DEFB 0            ;Statusregister fuer DL175
-  EAC4    FF             C      CTAB:   DEFB 0FFH
-  EAC5    00             C      UNIT:   DEFB 0            ;akt. LW
-  EAC6    00             C      TRACK:  DEFB 0
-  EAC7    00             C      HEAD:   DEFB 0
-  EAC8    01             C      SECTR:  DEFB 1
-  EAC9    03             C      N:      DEFB 3            ;N=3 --> 1Kbyte
-  EACA    05             C      EOT:    DEFB 5            ;5 Sektoren je Spur
-  EACB    32             C      GPL:    DEFB 32H          ;Luecke
-  EACC    FF             C      DTL:    DEFB 0FFH
-  EACD    04             C      N2:     DEFB 4
-  EACE                   C      RESLT:  DEFS 7,0          ;Resultattabelle f. FDC
-  EAD5                   C      CTAB2:  DEFS 9,0
-  EADE                   C      BLTEST: DEFS 1,0          ;Host-Sector schreiben
-  EADF                   C      RWTEST: DEFS 1,0          ;fuer Fehlermeldungen
-  EAE0    00             C      FLFLAG: DEFB 0            ;Init.-Flag fuer Floppy
-  EAE1                   C      FDMA:   DEFS 400H,0       ;Host-Sector
+  EAD5    B6             C              OR   (HL)
+  EAD6    77             C              LD   (HL),A
+  EAD7    CD E965        C              CALL MOTOFF
+  EADA    C9             C              RET
+                         C      ;
+  EADB    01             C      SECTOR: DEFB 1
+  EADC    0080           C      DMA:    DEFW 0080H
+  EADE    EAE1           C      FDCCOM: DEFW CTAB
+  EAE0    00             C      STREG:  DEFB 0            ;Statusregister fuer DL175
+  EAE1    FF             C      CTAB:   DEFB 0FFH
+  EAE2    00             C      UNIT:   DEFB 0            ;akt. LW
+  EAE3    00             C      TRACK:  DEFB 0
+  EAE4    00             C      HEAD:   DEFB 0
+  EAE5    01             C      SECTR:  DEFB 1
+  EAE6    03             C      N:      DEFB 3            ;N=3 --> 1Kbyte
+  EAE7    05             C      EOT:    DEFB 5            ;5 Sektoren je Spur
+  EAE8    32             C      GPL:    DEFB 32H          ;Luecke
+  EAE9    FF             C      DTL:    DEFB 0FFH
+  EAEA    04             C      N2:     DEFB 4
+  EAEB                   C      RESLT:  DEFS 7,0          ;Resultattabelle f. FDC
+  EAF2                   C      CTAB2:  DEFS 9,0
+  EAFB                   C      BLTEST: DEFS 1,0          ;Host-Sector schreiben
+  EAFC                   C      RWTEST: DEFS 1,0          ;fuer Fehlermeldungen
+  EAFD    00             C      FLFLAG: DEFB 0            ;Init.-Flag fuer Floppy
+  EAFE                   C      FDMA:   DEFS 400H,0       ;Host-Sector
                          C      ;
                                 ENDIF
                                 ;
@@ -911,7 +919,7 @@
                          C      ;       *                       *
                          C      ;       *************************
                          C      ;
-                         C      ;10.04.2024
+                         C      ;26.12.2026
                          C      ;
                          C      ;Die RAM-Disk hat eine Organisation von 256 Tracks
                          C      ;und 64 Sectoren/Track (8K / Track).
@@ -919,222 +927,222 @@
                          C      ;
   00E0                   C      RDADR   EQU  0E0H         ;Grund-Adresse der RAM-Disk
                          C      ;
-  EEE1                   C      RDMERK: DEFS 4,0          ;4 Merkzellen fuer den RAM-Disk Test
-  EEE5    00             C      RDSIZE: DEFB 0            ;RD-Size: 0=256K 1=512K 2=1024K 3=2048K
+  EEFE                   C      RDMERK: DEFS 4,0          ;4 Merkzellen fuer den RAM-Disk Test
+  EF02    00             C      RDSIZE: DEFB 0            ;RD-Size: 0=256K 1=512K 2=1024K 3=2048K
                          C      ;
                          C      ; RAM-Disk lesen
                          C      ; --------------
                          C      ;
-  EEE6    CD EEF4        C      RDRDSK: CALL RDARI
-  EEE9    ED B2          C              INIR
-  EEEB    AF             C              XOR  A
-  EEEC    C9             C              RET
+  EF03    CD EF11        C      RDRDSK: CALL RDARI
+  EF06    ED B2          C              INIR
+  EF08    AF             C              XOR  A
+  EF09    C9             C              RET
                          C      ;
                          C      ; RAM-Disk schreiben
                          C      ; ------------------
                          C      ;
-  EEED    CD EEF4        C      WRRDSK: CALL RDARI
-  EEF0    ED B3          C              OTIR
-  EEF2    AF             C              XOR  A
-  EEF3    C9             C              RET
+  EF0A    CD EF11        C      WRRDSK: CALL RDARI
+  EF0D    ED B3          C              OTIR
+	MACRO-80 3.44	09-Dec-81	PAGE	1-15
+
+
+  EF0F    AF             C              XOR  A
+  EF10    C9             C              RET
                          C      ;
                          C      ; Disk-Adresse bestimmen
                          C      ; ----------------------
                          C      ;
-  EEF4    3A EAC6        C      RDARI:  LD   A,(TRACK)    ;TTTTTTTT
-  EEF7    6F             C              LD   L,A
-	MACRO-80 3.44	09-Dec-81	PAGE	1-15
-
-
-  EEF8    3A EABE        C              LD   A,(SECTOR)   ;00SSSSSS
-  EEFB    A7             C              AND  A
-  EEFC    CA F2C1        C              JP   Z,DERROR     ;Zugriff auf Sektor 0
-  EEFF    5F             C              LD   E,A
-  EF00    1D             C              DEC  E            ;CP/A beginnt mit Sektor 1
-  EF01    AF             C              XOR  A
-  EF02    67             C              LD   H,A
-  EF03    57             C              LD   D,A
-  EF04    29             C              ADD  HL,HL
-  EF05    29             C              ADD  HL,HL
-  EF06    29             C              ADD  HL,HL
-  EF07    29             C              ADD  HL,HL
-  EF08    29             C              ADD  HL,HL
-  EF09    29             C              ADD  HL,HL        ;00TTTTTT TT000000
-  EF0A    19             C              ADD  HL,DE        ;00TTTTTT TTSSSSSS
-  EF0B    CB 1C          C              RR   H            ;000TTTTT
-  EF0D    CB 1D          C              RR   L            ;TTTSSSSS
-  EF0F    CB 1F          C              RR   A            ;S0000000
-  EF11    D3 E7          C              OUT  (RDADR+7),A  ;NWT
-  EF13    7D             C              LD   A,L
-  EF14    D3 E6          C              OUT  (RDADR+6),A  ;HWT
-  EF16    7C             C              LD   A,H
-  EF17    4F             C              LD   C,A          ;Akku sichern
-  EF18    CB 3F          C              SRL  A            ;0 --> A7 --> A0 --> CY
-  EF1A    CB 3F          C              SRL  A
-  EF1C    D3 E5          C              OUT  (RDADR+5),A  ;XWT
-  EF1E    79             C              LD   A,C          ;Akku zurueck
-  EF1F    E6 03          C              AND  3
-  EF21    F6 E0          C              OR   RDADR        ;Grundadresse der RAM-Disk
-  EF23    4F             C              LD   C,A
-  EF24    06 80          C              LD   B,128
-  EF26    2A EABF        C              LD   HL,(DMA)
-  EF29    C9             C              RET
+  EF11    3A EAE3        C      RDARI:  LD   A,(TRACK)    ;TTTTTTTT
+  EF14    6F             C              LD   L,A
+  EF15    3A EADB        C              LD   A,(SECTOR)   ;00SSSSSS
+  EF18    A7             C              AND  A
+  EF19    CA F32E        C              JP   Z,RDERR      ;Zugriff auf Sektor 0
+  EF1C    5F             C              LD   E,A
+  EF1D    1D             C              DEC  E            ;CP/A beginnt mit Sektor 1
+  EF1E    AF             C              XOR  A
+  EF1F    67             C              LD   H,A
+  EF20    57             C              LD   D,A
+  EF21    29             C              ADD  HL,HL
+  EF22    29             C              ADD  HL,HL
+  EF23    29             C              ADD  HL,HL
+  EF24    29             C              ADD  HL,HL
+  EF25    29             C              ADD  HL,HL
+  EF26    29             C              ADD  HL,HL        ;00TTTTTT TT000000
+  EF27    19             C              ADD  HL,DE        ;00TTTTTT TTSSSSSS
+  EF28    CB 1C          C              RR   H            ;000TTTTT
+  EF2A    CB 1D          C              RR   L            ;TTTSSSSS
+  EF2C    CB 1F          C              RR   A            ;S0000000
+  EF2E    D3 E7          C              OUT  (RDADR+7),A  ;NWT
+  EF30    7D             C              LD   A,L
+  EF31    D3 E6          C              OUT  (RDADR+6),A  ;HWT
+  EF33    7C             C              LD   A,H
+  EF34    4F             C              LD   C,A          ;Akku sichern
+  EF35    CB 3F          C              SRL  A            ;0 --> A7 --> A0 --> CY
+  EF37    CB 3F          C              SRL  A
+  EF39    D3 E5          C              OUT  (RDADR+5),A  ;XWT
+  EF3B    79             C              LD   A,C          ;Akku zurueck
+  EF3C    E6 03          C              AND  3
+  EF3E    F6 E0          C              OR   RDADR        ;Grundadresse der RAM-Disk
+  EF40    4F             C              LD   C,A
+  EF41    06 80          C              LD   B,128
+  EF43    2A EADC        C              LD   HL,(DMA)
+  EF46    C9             C              RET
                          C      ;
                          C      ; RAM-DISK formatieren
                          C      ; --------------------
                          C      ;
-  EF2A    21 F038        C      INITRD: LD   HL,RDTXT     ;RAM-Disk formatieren?
-  EF2D    CD F2D3        C              CALL OUTTXT
-  EF30    CD F1E6        C              CALL CONIN
-  EF33    CB AF          C              RES  5,A          ;UPCASE
-  EF35    FE 4A          C              CP   "J"
-  EF37    28 07          C              JR   Z,INITR1
-  EF39    21 F05A        C              LD   HL,NOTXT     ;nein
-  EF3C    CD F2D3        C              CALL OUTTXT
-  EF3F    C9             C              RET
+  EF47    21 F055        C      INITRD: LD   HL,RDTXT     ;RAM-Disk formatieren?
+  EF4A    CD F340        C              CALL OUTTXT
+  EF4D    CD F206        C              CALL CONIN
+  EF50    CB AF          C              RES  5,A          ;UPCASE
+  EF52    FE 4A          C              CP   "J"
+  EF54    28 07          C              JR   Z,INITR1
+  EF56    21 F077        C              LD   HL,NOTXT     ;nein
+  EF59    CD F340        C              CALL OUTTXT
+  EF5C    C9             C              RET
                          C      ;
-  EF40    21 F056        C      INITR1: LD   HL,YESTXT    ;ja
-  EF43    CD F2D3        C              CALL OUTTXT
-  EF46    21 0080        C              LD   HL,0080H
-  EF49    22 EABF        C              LD   (DMA),HL
-  EF4C    36 E5          C              LD   (HL),0E5H    ;DMA mit 0E5H auffuellen
-  EF4E    11 0081        C              LD   DE,0081H
-  EF51    01 007F        C              LD   BC,07FH
-  EF54    ED B0          C              LDIR
-  EF56    3E 40          C              LD   A,64         ;64 Sektoren
-  EF58    32 EABE        C              LD   (SECTOR),A
-  EF5B    3A EEE5        C              LD   A,(RDSIZE)   ;RD-Size: 0=256K 1=512K 2=1024K 3=2048K
-  EF5E    3C             C              INC  A
-  EF5F    47             C              LD   B,A          ;B-Reg.: 1=256K 2=512K 3=1024K 4=2048K
+  EF5D    21 F073        C      INITR1: LD   HL,YESTXT    ;ja
+  EF60    CD F340        C              CALL OUTTXT
+  EF63    21 0080        C              LD   HL,0080H
+  EF66    22 EADC        C              LD   (DMA),HL
+  EF69    36 E5          C              LD   (HL),0E5H    ;DMA mit 0E5H auffuellen
 	MACRO-80 3.44	09-Dec-81	PAGE	1-16
 
 
-  EF60    3E 10          C              LD   A,16         ;16 Tracks = 128K
-  EF62    CB 27          C      INITR2: SLA  A            ;A = A * 2
-  EF64    10 FC          C              DJNZ INITR2       ;1-4 Durchlaeufe, je nach RDSIZE
-  EF66    21 F05E        C              LD   HL,TICK      ;Ausgabe "-"
-  EF69    CD F2D3        C              CALL OUTTXT
-  EF6C    21 EAC6        C              LD   HL,TRACK
-  EF6F    77             C              LD   (HL),A       ;Anzahl der Tracks, bei 2048K ist A=0
-  EF70    35             C      INITR3: DEC  (HL)         ;Track--
-  EF71    7E             C              LD   A,(HL)
-  EF72    E6 1F          C              AND  31           ;jeder 32. Track, also alle 256K
-  EF74    20 06          C              JR   NZ,INITR4
-  EF76    21 F05E        C              LD   HL,TICK      ;Ausgabe "-"
-  EF79    CD F2D3        C              CALL OUTTXT
-  EF7C    CD EEED        C      INITR4: CALL WRRDSK
-  EF7F    21 EABE        C              LD   HL,SECTOR
-  EF82    35             C              DEC  (HL)         ;Sektor--
-  EF83    20 F7          C              JR   NZ,INITR4
-  EF85    36 40          C              LD   (HL),64      ;64 Sektoren
-  EF87    21 EAC6        C              LD   HL,TRACK
-  EF8A    34             C              INC  (HL)
-  EF8B    35             C              DEC  (HL)         ;Track = 0 ?
-  EF8C    20 E2          C              JR   NZ,INITR3
+  EF6B    11 0081        C              LD   DE,0081H
+  EF6E    01 007F        C              LD   BC,07FH
+  EF71    ED B0          C              LDIR
+  EF73    3E 40          C              LD   A,64         ;64 Sektoren
+  EF75    32 EADB        C              LD   (SECTOR),A
+  EF78    3A EF02        C              LD   A,(RDSIZE)   ;RD-Size: 0=256K 1=512K 2=1024K 3=2048K
+  EF7B    3C             C              INC  A
+  EF7C    47             C              LD   B,A          ;B-Reg.: 1=256K 2=512K 3=1024K 4=2048K
+  EF7D    3E 10          C              LD   A,16         ;16 Tracks = 128K
+  EF7F    CB 27          C      INITR2: SLA  A            ;A = A * 2
+  EF81    10 FC          C              DJNZ INITR2       ;1-4 Durchlaeufe, je nach RDSIZE
+  EF83    21 F07B        C              LD   HL,TICK      ;Ausgabe "-"
+  EF86    CD F340        C              CALL OUTTXT
+  EF89    21 EAE3        C              LD   HL,TRACK
+  EF8C    77             C              LD   (HL),A       ;Anzahl der Tracks, bei 2048K ist A=0
+  EF8D    35             C      INITR3: DEC  (HL)         ;Track--
+  EF8E    7E             C              LD   A,(HL)
+  EF8F    E6 1F          C              AND  31           ;jeder 32. Track, also alle 256K
+  EF91    20 06          C              JR   NZ,INITR4
+  EF93    21 F07B        C              LD   HL,TICK      ;Ausgabe "-"
+  EF96    CD F340        C              CALL OUTTXT
+  EF99    CD EF0A        C      INITR4: CALL WRRDSK
+  EF9C    21 EADB        C              LD   HL,SECTOR
+  EF9F    35             C              DEC  (HL)         ;Sektor--
+  EFA0    20 F7          C              JR   NZ,INITR4
+  EFA2    36 40          C              LD   (HL),64      ;64 Sektoren
+  EFA4    21 EAE3        C              LD   HL,TRACK
+  EFA7    34             C              INC  (HL)
+  EFA8    35             C              DEC  (HL)         ;Track = 0 ?
+  EFA9    20 E2          C              JR   NZ,INITR3
                          C              IFDEF FLOPPY
-  EF8E    CD EF98        C              CALL CCPWR        ;CCP + BDOS --> RAM-Disk
+  EFAB    CD EFB5        C              CALL CCPWR        ;CCP + BDOS --> RAM-Disk
                          C              ENDIF
-  EF91    21 F060        C              LD   HL,INITOK
-  EF94    CD F2D3        C              CALL OUTTXT
-  EF97    C9             C              RET
+  EFAE    21 F07D        C              LD   HL,INITOK
+  EFB1    CD F340        C              CALL OUTTXT
+  EFB4    C9             C              RET
                          C      ;
                          C      ; CCP + BDOS in Track 0/255 schreiben (44 Sektoren)
                          C      ; -----------------------------------
                          C      ;
                          C      IFDEF FLOPPY
-  EF98    AF             C      CCPWR:  XOR  A
+  EFB5    AF             C      CCPWR:  XOR  A
                          C      ELSE
                          C      CCPWR:  LD   A,255
                          C      ENDIF
-  EF99    32 EAC6        C              LD   (TRACK),A
-  EF9C    3E 01          C              LD   A,1
-  EF9E    32 EABE        C              LD   (SECTOR),A
-  EFA1    21 D000        C              LD   HL,CCP       ;CCP-Startadresse
-  EFA4    22 EABF        C      CCPWR1: LD   (DMA),HL
-  EFA7    E5             C              PUSH HL
-  EFA8    CD EEED        C              CALL WRRDSK       ;RAM-Disk schreiben
-  EFAB    21 EABE        C              LD   HL,SECTOR
-  EFAE    34             C              INC  (HL)         ;Sektor++
-  EFAF    E1             C              POP  HL
-  EFB0    01 0080        C              LD   BC,128
-  EFB3    09             C              ADD  HL,BC
+  EFB6    32 EAE3        C              LD   (TRACK),A
+  EFB9    3E 01          C              LD   A,1
+  EFBB    32 EADB        C              LD   (SECTOR),A
+  EFBE    21 D000        C              LD   HL,CCP       ;CCP-Startadresse
+  EFC1    22 EADC        C      CCPWR1: LD   (DMA),HL
+  EFC4    E5             C              PUSH HL
+  EFC5    CD EF0A        C              CALL WRRDSK       ;RAM-Disk schreiben
+  EFC8    21 EADB        C              LD   HL,SECTOR
+  EFCB    34             C              INC  (HL)         ;Sektor++
+  EFCC    E1             C              POP  HL
+  EFCD    01 0080        C              LD   BC,128
+  EFD0    09             C              ADD  HL,BC
                          C      IFDEF FLOPPY
-  EFB4    3E E5          C              LD   A,0E5H
+  EFD1    3E E5          C              LD   A,0E5H
                          C      ELSE
-                         C              LD   A,0F5H
-                         C      ENDIF
-  EFB6    BC             C              CP   H
-  EFB7    30 EB          C              JR   NC,CCPWR1    ;0E600H/0F600H noch nicht erreicht
-  EFB9    C9             C              RET
-                         C      ;
-                         C      ; CCP + BDOS von Track 0/255 lesen (44 Sektoren)
-                         C      ; --------------------------------
 	MACRO-80 3.44	09-Dec-81	PAGE	1-17
 
 
+                         C              LD   A,0F5H
+                         C      ENDIF
+  EFD3    BC             C              CP   H
+  EFD4    30 EB          C              JR   NC,CCPWR1    ;0E600H/0F600H noch nicht erreicht
+  EFD6    C9             C              RET
+                         C      ;
+                         C      ; CCP + BDOS von Track 0/255 lesen (44 Sektoren)
+                         C      ; --------------------------------
                          C      ;
                          C      IFDEF FLOPPY
-  EFBA    AF             C      CCPRD:  XOR  A
+  EFD7    AF             C      CCPRD:  XOR  A
                          C      ELSE
                          C      CCPRD:  LD   A,255
                          C      ENDIF
-  EFBB    32 EAC6        C              LD   (TRACK),A
-  EFBE    3E 01          C              LD   A,1
-  EFC0    32 EABE        C              LD   (SECTOR),A
-  EFC3    21 D000        C              LD   HL,CCP       ;CCP-Startadresse
-  EFC6    22 EABF        C      CCPRD1: LD   (DMA),HL
-  EFC9    E5             C              PUSH HL
-  EFCA    CD EEE6        C              CALL RDRDSK       ;RAM-Disk lesen
-  EFCD    21 EABE        C              LD   HL,SECTOR
-  EFD0    34             C              INC  (HL)         ;Sektor++
-  EFD1    E1             C              POP  HL
-  EFD2    01 0080        C              LD   BC,128
-  EFD5    09             C              ADD  HL,BC
+  EFD8    32 EAE3        C              LD   (TRACK),A
+  EFDB    3E 01          C              LD   A,1
+  EFDD    32 EADB        C              LD   (SECTOR),A
+  EFE0    21 D000        C              LD   HL,CCP       ;CCP-Startadresse
+  EFE3    22 EADC        C      CCPRD1: LD   (DMA),HL
+  EFE6    E5             C              PUSH HL
+  EFE7    CD EF03        C              CALL RDRDSK       ;RAM-Disk lesen
+  EFEA    21 EADB        C              LD   HL,SECTOR
+  EFED    34             C              INC  (HL)         ;Sektor++
+  EFEE    E1             C              POP  HL
+  EFEF    01 0080        C              LD   BC,128
+  EFF2    09             C              ADD  HL,BC
                          C      IFDEF FLOPPY
-  EFD6    3E E5          C              LD   A,0E5H
+  EFF3    3E E5          C              LD   A,0E5H
                          C      ELSE
                          C              LD   A,0F5H
                          C      ENDIF
-  EFD8    BC             C              CP   H
-  EFD9    30 EB          C              JR   NC,CCPRD1    ;0E600H/0F600H noch nicht erreicht
-  EFDB    C9             C              RET
+  EFF5    BC             C              CP   H
+  EFF6    30 EB          C              JR   NC,CCPRD1    ;0E600H/0F600H noch nicht erreicht
+  EFF8    C9             C              RET
                          C      ;
                          C      ; Test der RAM-Disk - Size (256 / 512 / 1024 / 2048 KByte)
                          C      ; ------------------------
                          C      ;
-  EFDC    AF             C      RDTEST: XOR  A            ;Kapazitaet der RAM-Disk testen
-  EFDD    D3 E6          C              OUT  (RDADR+6),A  ;H-Adresse ruecksetzen
-  EFDF    0E E0          C              LD   C,RDADR      ;Test erfolgt in der 1. RAM-Bank
+  EFF9    AF             C      RDTEST: XOR  A            ;Kapazitaet der RAM-Disk testen
+  EFFA    D3 E6          C              OUT  (RDADR+6),A  ;H-Adresse ruecksetzen
+  EFFC    0E E0          C              LD   C,RDADR      ;Test erfolgt in der 1. RAM-Bank
                          C      ;
                          C      ; Inhalte der 4 RAM-Testzellen sichern
                          C      ;
-  EFE1    21 EEE1        C              LD   HL,RDMERK    ;Merkzellen im RAM
-  EFE4    06 04          C              LD   B,4          ;4 Durchlaeufe
-  EFE6    16 04          C              LD   D,4          ;Startwert Extended-Adresse
-  EFE8    AF             C      RDTST1: XOR  A
-  EFE9    D3 E7          C              OUT  (RDADR+7),A  ;L-Adresse ruecksetzen
-  EFEB    7A             C              LD   A,D
-  EFEC    D3 E5          C              OUT  (RDADR+5),A  ;Extended-Adresse auswaehlen
-  EFEE    ED 78          C              IN   A,(C)
-  EFF0    77             C              LD   (HL),A       ;Daten aus der RAM-Disk sichern
-  EFF1    23             C              INC  HL           ;Merkzelle++
-  EFF2    CB 3A          C              SRL  D            ;0 --> D7 --> D0 --> CY
-  EFF4    10 F2          C              DJNZ RDTST1
+  EFFE    21 EEFE        C              LD   HL,RDMERK    ;Merkzellen im RAM
+  F001    06 04          C              LD   B,4          ;4 Durchlaeufe
+  F003    16 04          C              LD   D,4          ;Startwert Extended-Adresse
+  F005    AF             C      RDTST1: XOR  A
+  F006    D3 E7          C              OUT  (RDADR+7),A  ;L-Adresse ruecksetzen
+  F008    7A             C              LD   A,D
+  F009    D3 E5          C              OUT  (RDADR+5),A  ;Extended-Adresse auswaehlen
+  F00B    ED 78          C              IN   A,(C)
+  F00D    77             C              LD   (HL),A       ;Daten aus der RAM-Disk sichern
+  F00E    23             C              INC  HL           ;Merkzelle++
+  F00F    CB 3A          C              SRL  D            ;0 --> D7 --> D0 --> CY
+  F011    10 F2          C              DJNZ RDTST1
                          C      ;
                          C      ; 4 Testwerte in die RAM-Disk schreiben
                          C      ;
-  EFF6    06 04          C              LD   B,4          ;4 Durchlaeufe
-  EFF8    16 04          C              LD   D,4          ;Startwert Extended-Adresse
-  EFFA    AF             C      RDTST2: XOR  A
-  EFFB    D3 E7          C              OUT  (RDADR+7),A  ;L-Adresse ruecksetzen
-  EFFD    7A             C              LD   A,D
-  EFFE    D3 E5          C              OUT  (RDADR+5),A  ;Extended-Adresse auswaehlen
-  F000    ED 79          C              OUT  (C),A        ;Testwert in die RAM-Disk schreiben
-  F002    CB 3A          C              SRL  D            ;0 --> D7 --> D0 --> CY
-  F004    10 F4          C              DJNZ RDTST2
+  F013    06 04          C              LD   B,4          ;4 Durchlaeufe
 	MACRO-80 3.44	09-Dec-81	PAGE	1-18
 
 
+  F015    16 04          C              LD   D,4          ;Startwert Extended-Adresse
+  F017    AF             C      RDTST2: XOR  A
+  F018    D3 E7          C              OUT  (RDADR+7),A  ;L-Adresse ruecksetzen
+  F01A    7A             C              LD   A,D
+  F01B    D3 E5          C              OUT  (RDADR+5),A  ;Extended-Adresse auswaehlen
+  F01D    ED 79          C              OUT  (C),A        ;Testwert in die RAM-Disk schreiben
+  F01F    CB 3A          C              SRL  D            ;0 --> D7 --> D0 --> CY
+  F021    10 F4          C              DJNZ RDTST2
                          C      ;
                          C      ;Tabelle der Test-Werte (mit *...* sind die zu testenden Werte):
                          C      ;
@@ -1146,61 +1154,61 @@
                          C      ;
                          C      ; Groesse der RAM-Disk bestimmen
                          C      ;
-  F006    06 04          C              LD   B,4          ;4 Durchlaeufe
-  F008    16 04          C              LD   D,4          ;Startwert Extended-Adresse
-  F00A    AF             C      RDTST3: XOR  A
-  F00B    D3 E7          C              OUT  (RDADR+7),A  ;L-Adresse ruecksetzen
-  F00D    7A             C              LD   A,D
-  F00E    D3 E5          C              OUT  (RDADR+5),A  ;Extended-Adresse auswaehlen
-  F010    ED 78          C              IN   A,(C)
-  F012    BA             C              CP   D
-  F013    28 07          C              JR   Z,RDTST4     ;2048(B=4),1024(B=3),512(B=2),256(B=1)
-  F015    CB 3A          C              SRL  D            ;0 --> D7 --> D0 --> CY
-  F017    10 F1          C              DJNZ RDTST3
-  F019    C3 F2C1        C              JP   DERROR       ;Fehler: hier stimmt was nicht!
+  F023    06 04          C              LD   B,4          ;4 Durchlaeufe
+  F025    16 04          C              LD   D,4          ;Startwert Extended-Adresse
+  F027    AF             C      RDTST3: XOR  A
+  F028    D3 E7          C              OUT  (RDADR+7),A  ;L-Adresse ruecksetzen
+  F02A    7A             C              LD   A,D
+  F02B    D3 E5          C              OUT  (RDADR+5),A  ;Extended-Adresse auswaehlen
+  F02D    ED 78          C              IN   A,(C)
+  F02F    BA             C              CP   D
+  F030    28 07          C              JR   Z,RDTST4     ;2048(B=4),1024(B=3),512(B=2),256(B=1)
+  F032    CB 3A          C              SRL  D            ;0 --> D7 --> D0 --> CY
+  F034    10 F1          C              DJNZ RDTST3
+  F036    C3 F32E        C              JP   RDERR        ;Fehler: hier stimmt was nicht!
                          C      ;
-  F01C    21 EEE5        C      RDTST4: LD   HL,RDSIZE
-  F01F    05             C              DEC  B
-  F020    70             C              LD   (HL),B       ;RD-Size: 0=256K 1=512K 2=1024K 3=2048K
+  F039    21 EF02        C      RDTST4: LD   HL,RDSIZE
+  F03C    05             C              DEC  B
+  F03D    70             C              LD   (HL),B       ;RD-Size: 0=256K 1=512K 2=1024K 3=2048K
                          C      ;
                          C      ; gesicherte Daten in die RAM-Disk zurueckschreiben
                          C      ; 
-  F021    21 EEE4        C              LD   HL,RDMERK+3  ;Merkzellen RAM (letzter Eintrag)
-  F024    04             C              INC  B            ;1 bis 4 Durchlaeufe, je nach RDSIZE
-  F025    16 01          C              LD   D,1          ;Startwert Ext.-Adr. (1 Bit n. rechts)
-  F027    AF             C      RDTST5: XOR  A
-  F028    D3 E7          C              OUT  (RDADR+7),A  ;L-Adresse ruecksetzen
-  F02A    7A             C              LD   A,D
-  F02B    CB 3F          C              SRL  A            ;0 --> A7 --> A0 --> CY
-  F02D    D3 E5          C              OUT  (RDADR+5),A  ;Extended-Adresse auswaehlen
-  F02F    7E             C              LD   A,(HL)
-  F030    ED 79          C              OUT  (C),A        ;urspruengliche Daten zurueckschreiben
-  F032    2B             C              DEC  HL
-  F033    CB 22          C              SLA  D            ;CY <-- D7 <-- D0 <-- 0
-  F035    10 F0          C              DJNZ RDTST5       ;WICHTIG: nicht mehr als notwendig
-  F037    C9             C              RET               ;in die RAM-Disk zurueckschreiben!
+  F03E    21 EF01        C              LD   HL,RDMERK+3  ;Merkzellen RAM (letzter Eintrag)
+  F041    04             C              INC  B            ;1 bis 4 Durchlaeufe, je nach RDSIZE
+  F042    16 01          C              LD   D,1          ;Startwert Ext.-Adr. (1 Bit n. rechts)
+  F044    AF             C      RDTST5: XOR  A
+  F045    D3 E7          C              OUT  (RDADR+7),A  ;L-Adresse ruecksetzen
+  F047    7A             C              LD   A,D
+  F048    CB 3F          C              SRL  A            ;0 --> A7 --> A0 --> CY
+  F04A    D3 E5          C              OUT  (RDADR+5),A  ;Extended-Adresse auswaehlen
+  F04C    7E             C              LD   A,(HL)
+  F04D    ED 79          C              OUT  (C),A        ;urspruengliche Daten zurueckschreiben
+  F04F    2B             C              DEC  HL
+  F050    CB 22          C              SLA  D            ;CY <-- D7 <-- D0 <-- 0
+  F052    10 F0          C              DJNZ RDTST5       ;WICHTIG: nicht mehr als notwendig
+  F054    C9             C              RET               ;in die RAM-Disk zurueckschreiben!
                          C      ;
-  F038    52 41 4D 2D    C      RDTXT:  DEFM 'RAM-Disk formatieren? (J/N): '
-  F03C    44 69 73 6B    C      
-  F040    20 66 6F 72    C      
-  F044    6D 61 74 69    C      
-  F048    65 72 65 6E    C      
-  F04C    3F 20 28 4A    C      
-  F050    2F 4E 29 3A    C      
-  F054    20             C      
-  F055    00             C              DEFB 00H
-  F056    4A             C      YESTXT: DEFM 'J'
-  F057    0D 0A 00       C              DEFB 0DH,0AH,00H
-  F05A    4E             C      NOTXT:  DEFM 'N'
-  F05B    0D 0A 00       C              DEFB 0DH,0AH,00H
-  F05E    2D 00          C      TICK:   DEFB 2DH,00H
-  F060    3E 20 49 6E    C      INITOK: DEFM '> Init. O.K.'
+  F055    52 41 4D 2D    C      RDTXT:  DEFM 'RAM-Disk formatieren? (J/N): '
+  F059    44 69 73 6B    C      
+  F05D    20 66 6F 72    C      
+  F061    6D 61 74 69    C      
+  F065    65 72 65 6E    C      
+  F069    3F 20 28 4A    C      
+  F06D    2F 4E 29 3A    C      
 	MACRO-80 3.44	09-Dec-81	PAGE	1-19
 
 
-  F064    69 74 2E 20    C      
-  F068    4F 2E 4B 2E    C      
-  F06C    0D 0A 00       C              DEFB 0DH,0AH,00H
+  F071    20             C      
+  F072    00             C              DEFB 00H
+  F073    4A             C      YESTXT: DEFM 'J'
+  F074    0D 0A 00       C              DEFB 0DH,0AH,00H
+  F077    4E             C      NOTXT:  DEFM 'N'
+  F078    0D 0A 00       C              DEFB 0DH,0AH,00H
+  F07B    2D 00          C      TICK:   DEFB 2DH,00H
+  F07D    3E 20 49 6E    C      INITOK: DEFM '> Init. O.K.'
+  F081    69 74 2E 20    C      
+  F085    4F 2E 4B 2E    C      
+  F089    0D 0A 00       C              DEFB 0DH,0AH,00H
                          C      ;
                                 ;
                                         .PRINTX '--> CONSOLE'
@@ -1211,610 +1219,672 @@
                          C      ;       *                         *
                          C      ;       ***************************
                          C      ;
-                         C      ;11.11.2026
+                         C      ;26.12.2026
                          C      ;
   005F                   C      CURSOR  EQU  5FH          ;Cursorsymbol "_"
                          C      ;
-  F06F    F3             C      CONOUT: DI
-  F070    ED 73 F5C9     C              LD   (SAVSTK),SP
-  F074    31 F649        C              LD   SP,BIOSTK
-  F077    F5             C              PUSH AF
-  F078    C5             C              PUSH BC
-  F079    D5             C              PUSH DE
-  F07A    E5             C              PUSH HL
-  F07B    3E 00          C              LD   A,AC1MOD
-  F07D    D3 1E          C              OUT  (MAP),A
-  F07F    2A F28E        C              LD   HL,(CURSP)
-  F082    3A F292        C              LD   A,(MERKUR)
-  F085    77             C              LD   (HL),A
-  F086    AF             C              XOR  A
-  F087    21 F291        C              LD   HL,ESCCNT    ;Escapesequenz ?
-  F08A    B6             C              OR   (HL)
-  F08B    28 2D          C              JR   Z,VERGL      ;Nein
-  F08D    CB B9          C              RES  7,C
-  F08F    35             C              DEC  (HL)
-  F090    28 05          C              JR   Z,DIPOS      ;C --> Spaltennummer
-  F092    2B             C              DEC  HL
-  F093    71             C              LD   (HL),C       ;C --> Zeilennummer
-  F094    C3 F1CF        C              JP   COEND
+  F08C    F3             C      CONOUT: DI
+  F08D    ED 73 F656     C              LD   (SAVSTK),SP
+  F091    31 F6D6        C              LD   SP,BIOSTK
+  F094    F5             C              PUSH AF
+  F095    C5             C              PUSH BC
+  F096    D5             C              PUSH DE
+  F097    E5             C              PUSH HL
+  F098    3E 00          C              LD   A,AC1MOD
+  F09A    D3 1E          C              OUT  (MAP),A
+  F09C    2A F2AE        C              LD   HL,(CURSP)
+  F09F    3A F2B2        C              LD   A,(MERKUR)
+  F0A2    77             C              LD   (HL),A
+  F0A3    AF             C              XOR  A
+  F0A4    21 F2B1        C              LD   HL,ESCCNT    ;Escapesequenz ?
+  F0A7    B6             C              OR   (HL)
+  F0A8    28 2D          C              JR   Z,VERGL      ;Nein
+  F0AA    CB B9          C              RES  7,C
+  F0AC    35             C              DEC  (HL)
+  F0AD    28 05          C              JR   Z,DIPOS      ;C --> Spaltennummer
+  F0AF    2B             C              DEC  HL
+  F0B0    71             C              LD   (HL),C       ;C --> Zeilennummer
+  F0B1    C3 F1EF        C              JP   COEND
                          C      ;
-  F097    2B             C      DIPOS:  DEC  HL
-  F098    7E             C              LD   A,(HL)       ;Zeilennummer
-  F099    E6 1F          C              AND  1FH
-  F09B    5F             C              LD   E,A
-  F09C    16 00          C              LD   D,0          ;Zeilennummer --> DE
-  F09E    79             C              LD   A,C          ;Spaltennummer
-  F09F    E6 3F          C              AND  3FH
-  F0A1    6F             C              LD   L,A
-  F0A2    26 00          C              LD   H,0          ;Spaltennummer --> HL
-  F0A4    06 06          C              LD   B,6
-  F0A6    CB 23          C      DIPOS1: SLA  E
-  F0A8    CB 12          C              RL   D
-  F0AA    10 FA          C              DJNZ DIPOS1
-  F0AC    19             C              ADD  HL,DE
-  F0AD    EB             C              EX   DE,HL
-  F0AE    21 17FF        C              LD   HL,17FFH
-  F0B1    A7             C              AND  A
-  F0B2    ED 52          C              SBC  HL,DE
-  F0B4    22 F28E        C              LD   (CURSP),HL
-  F0B7    C3 F1CF        C              JP   COEND
+  F0B4    2B             C      DIPOS:  DEC  HL
+  F0B5    7E             C              LD   A,(HL)       ;Zeilennummer
+  F0B6    E6 1F          C              AND  1FH
+  F0B8    5F             C              LD   E,A
+  F0B9    16 00          C              LD   D,0          ;Zeilennummer --> DE
+  F0BB    79             C              LD   A,C          ;Spaltennummer
+  F0BC    E6 3F          C              AND  3FH
+  F0BE    6F             C              LD   L,A
+  F0BF    26 00          C              LD   H,0          ;Spaltennummer --> HL
+  F0C1    06 06          C              LD   B,6
+  F0C3    CB 23          C      DIPOS1: SLA  E
+  F0C5    CB 12          C              RL   D
 	MACRO-80 3.44	09-Dec-81	PAGE	1-20
 
 
+  F0C7    10 FA          C              DJNZ DIPOS1
+  F0C9    19             C              ADD  HL,DE
+  F0CA    EB             C              EX   DE,HL
+  F0CB    21 17FF        C              LD   HL,17FFH
+  F0CE    A7             C              AND  A
+  F0CF    ED 52          C              SBC  HL,DE
+  F0D1    22 F2AE        C              LD   (CURSP),HL
+  F0D4    C3 F1EF        C              JP   COEND
                          C      ;
-  F0BA    2A F28E        C      VERGL:  LD   HL,(CURSP)
-  F0BD    79             C              LD   A,C
-  F0BE    FE 82          C              CP   82H
-  F0C0    CA F18D        C              JP   Z,CUON       ;Cursor einschalten
-  F0C3    FE 83          C              CP   83H
-  F0C5    CA F19F        C              JP   Z,CUOFF      ;Cursor abschalten
-  F0C8    CB BF          C              RES  7,A
-  F0CA    FE 1B          C              CP   1BH
-  F0CC    28 58          C              JR   Z,ESCAPE     ;ESC
-  F0CE    FE 01          C              CP   1
-  F0D0    28 5C          C              JR   Z,CUHOME     ;HOME
-  F0D2    FE 07          C              CP   7
-  F0D4    28 61          C              JR   Z,BEEP       ;BEEP
-  F0D6    FE 0A          C              CP   0AH
-  F0D8    28 6F          C              JR   Z,LF         ;LINEFEED
-  F0DA    FE 0D          C              CP   0DH
-  F0DC    28 2A          C              JR   Z,CR         ;CR
-  F0DE    FE 15          C              CP   15H
-  F0E0    28 6F          C              JR   Z,CURECH     ;Cursor nach rechts
-  F0E2    FE 16          C              CP   16H
-  F0E4    CA F176        C              JP   Z,DELEND     ;loescht Cu. -> ZE
-  F0E7    FE 18          C              CP   18H
-  F0E9    CA F182        C              JP   Z,DELLIN     ;loescht zeile,Cu <-
-  F0EC    FE 1A          C              CP   1AH
-  F0EE    28 6E          C              JR   Z,CURSUP     ;Cursor eine Z. hoch
-  F0F0    FE 7F          C              CP   7FH
-  F0F2    28 60          C              JR   Z,DEL        ;DELETE
-  F0F4    FE 14          C              CP   14H
-  F0F6    28 74          C              JR   Z,CLRTES     ;Clear to end screen
-  F0F8    FE 0C          C              CP   0CH
-  F0FA    28 16          C              JR   Z,CLS        ;CLS
-  F0FC    FE 08          C              CP   8
-  F0FE    28 0F          C              JR   Z,BS         ;BACKSPACE
-  F100    FE 20          C              CP   20H
-  F102    DA F1CF        C              JP   C,COEND
-  F105    C3 F1AA        C              JP   OUTZEI       ;Ausgabe auf BS
+  F0D7    2A F2AE        C      VERGL:  LD   HL,(CURSP)
+  F0DA    79             C              LD   A,C
+  F0DB    FE 82          C              CP   82H
+  F0DD    CA F1AA        C              JP   Z,CUON       ;Cursor einschalten
+  F0E0    FE 83          C              CP   83H
+  F0E2    CA F1BC        C              JP   Z,CUOFF      ;Cursor abschalten
+  F0E5    CB BF          C              RES  7,A
+  F0E7    FE 1B          C              CP   1BH
+  F0E9    28 58          C              JR   Z,ESCAPE     ;ESC
+  F0EB    FE 01          C              CP   1
+  F0ED    28 5C          C              JR   Z,CUHOME     ;HOME
+  F0EF    FE 07          C              CP   7
+  F0F1    28 61          C              JR   Z,BEEP       ;BEEP
+  F0F3    FE 0A          C              CP   0AH
+  F0F5    28 6F          C              JR   Z,LF         ;LINEFEED
+  F0F7    FE 0D          C              CP   0DH
+  F0F9    28 2A          C              JR   Z,CR         ;CR
+  F0FB    FE 15          C              CP   15H
+  F0FD    28 6F          C              JR   Z,CURECH     ;Cursor nach rechts
+  F0FF    FE 16          C              CP   16H
+  F101    CA F193        C              JP   Z,DELEND     ;loescht Cu. -> ZE
+  F104    FE 18          C              CP   18H
+  F106    CA F19F        C              JP   Z,DELLIN     ;loescht zeile,Cu <-
+  F109    FE 1A          C              CP   1AH
+  F10B    28 6E          C              JR   Z,CURSUP     ;Cursor eine Z. hoch
+  F10D    FE 7F          C              CP   7FH
+  F10F    28 60          C              JR   Z,DEL        ;DELETE
+  F111    FE 14          C              CP   14H
+  F113    28 74          C              JR   Z,CLRTES     ;Clear to end screen
+  F115    FE 0C          C              CP   0CH
+  F117    28 16          C              JR   Z,CLS        ;CLS
+  F119    FE 08          C              CP   8
+  F11B    28 0F          C              JR   Z,BS         ;BACKSPACE
+  F11D    FE 20          C              CP   20H
+  F11F    DA F1EF        C              JP   C,COEND
+  F122    C3 F1C7        C              JP   OUTZEI       ;Ausgabe auf BS
                          C      ;
-  F108    7D             C      CR:     LD   A,L
-  F109    F6 3F          C              OR   3FH
-  F10B    6F             C              LD   L,A
-  F10C    C3 F1AC        C              JP   COEND1
+  F125    7D             C      CR:     LD   A,L
+  F126    F6 3F          C              OR   3FH
+  F128    6F             C              LD   L,A
+  F129    C3 F1C9        C              JP   COEND1
                          C      ;
-  F10F    23             C      BS:     INC  HL
-  F110    18 50          C              JR   UP1
+  F12C    23             C      BS:     INC  HL
+  F12D    18 50          C              JR   UP1
                          C      ;
-  F112    3E 20          C      CLS:    LD   A,20H
-  F114    21 1000        C              LD   HL,1000H
-  F117    11 1001        C              LD   DE,1001H
-  F11A    01 07FF        C              LD   BC,07FFH
-  F11D    77             C              LD   (HL),A
-  F11E    ED B0          C              LDIR
-  F120    22 F28E        C              LD   (CURSP),HL
-  F123    C3 F1CF        C              JP   COEND
-                         C      ;
-  F126    3E 02          C      ESCAPE: LD   A,2          ;2 Argumente folgen
-  F128    32 F291        C              LD   (ESCCNT),A
-  F12B    C3 F1CF        C              JP   COEND
-                         C      ;
-  F12E    21 17FF        C      CUHOME: LD   HL,17FFH
+  F12F    3E 20          C      CLS:    LD   A,20H
+  F131    21 1000        C              LD   HL,1000H
+  F134    11 1001        C              LD   DE,1001H
+  F137    01 07FF        C              LD   BC,07FFH
+  F13A    77             C              LD   (HL),A
+  F13B    ED B0          C              LDIR
 	MACRO-80 3.44	09-Dec-81	PAGE	1-21
 
 
-  F131    22 F28E        C              LD   (CURSP),HL
-  F134    C3 F1CF        C              JP   COEND
+  F13D    22 F2AE        C              LD   (CURSP),HL
+  F140    C3 F1EF        C              JP   COEND
                          C      ;
-  F137    0E FF          C      BEEP:   LD   C,0FFH
-  F139    06 90          C      BEEP0:  LD   B,90H
-  F13B    10 FE          C      BEEP1:  DJNZ BEEP1
-  F13D    DB 05          C              IN   A,(PIO1BD)
-  F13F    EE 41          C              XOR  41H          ;PB0 und PB6 ---> Piep
-  F141    D3 05          C              OUT  (PIO1BD),A
-  F143    0D             C              DEC  C
-  F144    20 F3          C              JR   NZ,BEEP0
-  F146    C3 F1CF        C              JP   COEND
+  F143    3E 02          C      ESCAPE: LD   A,2          ;2 Argumente folgen
+  F145    32 F2B1        C              LD   (ESCCNT),A
+  F148    C3 F1EF        C              JP   COEND
                          C      ;
-  F149    11 0040        C      LF:     LD   DE,40H
-  F14C    A7             C              AND  A
-  F14D    ED 52          C              SBC  HL,DE
-  F14F    18 5B          C              JR   COEND1
+  F14B    21 17FF        C      CUHOME: LD   HL,17FFH
+  F14E    22 F2AE        C              LD   (CURSP),HL
+  F151    C3 F1EF        C              JP   COEND
                          C      ;
-  F151    2B             C      CURECH: DEC  HL
-  F152    18 58          C              JR   COEND1
+  F154    0E FE          C      BEEP:   LD   C,0FEH       ;gerade Anzahl, PB0/PB6 bleiben erhalten
+  F156    06 90          C      BEEP0:  LD   B,90H
+  F158    10 FE          C      BEEP1:  DJNZ BEEP1
+  F15A    DB 05          C              IN   A,(PIO1BD)
+  F15C    EE 41          C              XOR  41H          ;PB0 und PB6 ---> Piep
+  F15E    D3 05          C              OUT  (PIO1BD),A
+  F160    0D             C              DEC  C
+  F161    20 F3          C              JR   NZ,BEEP0
+  F163    C3 F1EF        C              JP   COEND
                          C      ;
-  F154    23             C      DEL:    INC  HL
-  F155    3E 18          C              LD   A,18H
-  F157    BC             C              CP   H
-  F158    28 75          C              JR   Z,COEND
-  F15A    36 20          C              LD   (HL),20H
-  F15C    18 4E          C              JR   COEND1
+  F166    11 0040        C      LF:     LD   DE,40H
+  F169    A7             C              AND  A
+  F16A    ED 52          C              SBC  HL,DE
+  F16C    18 5B          C              JR   COEND1
                          C      ;
-  F15E    11 0040        C      CURSUP: LD   DE,40H
-  F161    19             C              ADD  HL,DE
-  F162    3E 18          C      UP1:    LD   A,18H
-  F164    BC             C              CP   H
-  F165    28 68          C              JR   Z,COEND
-  F167    22 F28E        C              LD   (CURSP),HL
-  F16A    18 63          C              JR   COEND
+  F16E    2B             C      CURECH: DEC  HL
+  F16F    18 58          C              JR   COEND1
                          C      ;
-  F16C    3E 0F          C      CLRTES: LD   A,0FH
-  F16E    36 20          C      SPACE1: LD   (HL),20H
-  F170    2B             C              DEC  HL
-  F171    BC             C              CP   H
-  F172    20 FA          C              JR   NZ,SPACE1
-  F174    18 59          C              JR   COEND
+  F171    23             C      DEL:    INC  HL
+  F172    3E 18          C              LD   A,18H
+  F174    BC             C              CP   H
+  F175    28 78          C              JR   Z,COEND
+  F177    36 20          C              LD   (HL),20H
+  F179    18 4E          C              JR   COEND1
                          C      ;
-  F176    7D             C      DELEND: LD   A,L
-  F177    E6 3F          C              AND  3FH
-  F179    47             C              LD   B,A
-  F17A    04             C              INC  B
-  F17B    36 20          C      SPACE2: LD   (HL),20H
-  F17D    2B             C              DEC  HL
-  F17E    10 FB          C              DJNZ SPACE2
-  F180    18 4D          C              JR   COEND
+  F17B    11 0040        C      CURSUP: LD   DE,40H
+  F17E    19             C              ADD  HL,DE
+  F17F    3E 18          C      UP1:    LD   A,18H
+  F181    BC             C              CP   H
+  F182    28 6B          C              JR   Z,COEND
+  F184    22 F2AE        C              LD   (CURSP),HL
+  F187    18 66          C              JR   COEND
                          C      ;
-  F182    7D             C      DELLIN: LD   A,L
-  F183    F6 3F          C              OR   3FH
-  F185    6F             C              LD   L,A
-  F186    22 F28E        C              LD   (CURSP),HL
-  F189    06 40          C              LD   B,40H
-  F18B    18 EE          C              JR   SPACE2
+  F189    3E 0F          C      CLRTES: LD   A,0FH
+  F18B    36 20          C      SPACE1: LD   (HL),20H
+  F18D    2B             C              DEC  HL
+  F18E    BC             C              CP   H
+  F18F    20 FA          C              JR   NZ,SPACE1
+  F191    18 5C          C              JR   COEND
                          C      ;
-  F18D    3E 36          C      CUON:   LD   A,36H        ;LD (HL),...
+  F193    7D             C      DELEND: LD   A,L
+  F194    E6 3F          C              AND  3FH
+  F196    47             C              LD   B,A
+  F197    04             C              INC  B
+  F198    36 20          C      SPACE2: LD   (HL),20H
+  F19A    2B             C              DEC  HL
+  F19B    10 FB          C              DJNZ SPACE2
+  F19D    18 50          C              JR   COEND
+                         C      ;
 	MACRO-80 3.44	09-Dec-81	PAGE	1-22
 
 
-  F18F    21 F1D6        C              LD   HL,ON1
-  F192    77             C              LD   (HL),A
-  F193    23             C              INC  HL
-  F194    36 5F          C              LD   (HL),CURSOR
-  F196    21 F1F8        C              LD   HL,COIN1
-  F199    77             C              LD   (HL),A
-  F19A    23             C              INC  HL
-  F19B    36 5F          C              LD   (HL),CURSOR
-  F19D    18 30          C              JR   COEND
+  F19F    7D             C      DELLIN: LD   A,L
+  F1A0    F6 3F          C              OR   3FH
+  F1A2    6F             C              LD   L,A
+  F1A3    22 F2AE        C              LD   (CURSP),HL
+  F1A6    06 40          C              LD   B,40H
+  F1A8    18 EE          C              JR   SPACE2
                          C      ;
-  F19F    21 0000        C      CUOFF:  LD   HL,0
-  F1A2    22 F1D6        C              LD   (ON1),HL
-  F1A5    22 F1F8        C              LD   (COIN1),HL
-  F1A8    18 25          C              JR   COEND
+  F1AA    3E 36          C      CUON:   LD   A,36H        ;LD (HL),...
+  F1AC    21 F1F6        C              LD   HL,ON1
+  F1AF    77             C              LD   (HL),A
+  F1B0    23             C              INC  HL
+  F1B1    36 5F          C              LD   (HL),CURSOR
+  F1B3    21 F218        C              LD   HL,COIN1
+  F1B6    77             C              LD   (HL),A
+  F1B7    23             C              INC  HL
+  F1B8    36 5F          C              LD   (HL),CURSOR
+  F1BA    18 33          C              JR   COEND
                          C      ;
-  F1AA    77             C      OUTZEI: LD   (HL),A
-  F1AB    2B             C              DEC  HL
-  F1AC    EB             C      COEND1: EX   DE,HL
-  F1AD    21 0FFF        C              LD   HL,0FFFH
-  F1B0    A7             C              AND  A
-  F1B1    ED 52          C              SBC  HL,DE
-  F1B3    EB             C              EX   DE,HL
-  F1B4    22 F28E        C              LD   (CURSP),HL
-  F1B7    38 16          C              JR   C,COEND
-  F1B9    21 17BF        C              LD   HL,17BFH
-  F1BC    11 17FF        C              LD   DE,17FFH
-  F1BF    01 07C0        C              LD   BC,07C0H
-  F1C2    ED B8          C              LDDR              ;Bild rollen
-  F1C4    ED 53 F28E     C              LD   (CURSP),DE
-  F1C8    EB             C              EX   DE,HL
-  F1C9    2C             C              INC  L
-  F1CA    2D             C      SPACE3: DEC  L
-  F1CB    36 20          C              LD   (HL),20H
-  F1CD    20 FB          C              JR   NZ,SPACE3
-  F1CF    2A F28E        C      COEND:  LD   HL,(CURSP)
-  F1D2    7E             C              LD   A,(HL)
-  F1D3    32 F292        C              LD   (MERKUR),A
-  F1D6    36 5F          C      ON1:    LD   (HL),CURSOR
-  F1D8    3E 01          C              LD   A,CPMMOD
-  F1DA    D3 1E          C              OUT  (MAP),A
-  F1DC    E1             C              POP  HL
-  F1DD    D1             C              POP  DE
-  F1DE    C1             C              POP  BC
-  F1DF    F1             C              POP  AF
-  F1E0    ED 7B F5C9     C              LD   SP,(SAVSTK)
-  F1E4    FB             C              EI
-  F1E5    C9             C              RET
+  F1BC    21 0000        C      CUOFF:  LD   HL,0
+  F1BF    22 F1F6        C              LD   (ON1),HL
+  F1C2    22 F218        C              LD   (COIN1),HL
+  F1C5    18 28          C              JR   COEND
                          C      ;
-  F1E6    F3             C      CONIN:  DI
-  F1E7    ED 73 F5C9     C              LD   (SAVSTK),SP
-  F1EB    31 F649        C              LD   SP,BIOSTK
-  F1EE    C5             C              PUSH BC
-  F1EF    D5             C              PUSH DE
-  F1F0    E5             C              PUSH HL
-  F1F1    3E 00          C              LD   A,AC1MOD
-  F1F3    D3 1E          C              OUT  (MAP),A
-  F1F5    2A F28E        C              LD   HL,(CURSP)
-  F1F8    36 5F          C      COIN1:  LD   (HL),CURSOR
-  F1FA    01 6000        C      COIN2:  LD   BC,6000H     ;Kursorblinkfrequenz
-  F1FD    3E 01          C              LD   A,CPMMOD     ;>
+  F1C7    77             C      OUTZEI: LD   (HL),A
+  F1C8    2B             C              DEC  HL
+  F1C9    EB             C      COEND1: EX   DE,HL
+  F1CA    21 0FFF        C              LD   HL,0FFFH
+  F1CD    A7             C              AND  A
+  F1CE    ED 52          C              SBC  HL,DE
+  F1D0    EB             C              EX   DE,HL
+  F1D1    22 F2AE        C              LD   (CURSP),HL
+  F1D4    38 19          C              JR   C,COEND
+  F1D6    11 0040        C              LD   DE,40H       ;eine Zeile hoch, Spalte bleibt
+  F1D9    19             C              ADD  HL,DE
+  F1DA    22 F2AE        C              LD   (CURSP),HL
+  F1DD    21 17BF        C              LD   HL,17BFH
+  F1E0    11 17FF        C              LD   DE,17FFH
+  F1E3    01 07C0        C              LD   BC,07C0H
+  F1E6    ED B8          C              LDDR              ;Bild rollen
+  F1E8    EB             C              EX   DE,HL
+  F1E9    2C             C              INC  L
+  F1EA    2D             C      SPACE3: DEC  L
+  F1EB    36 20          C              LD   (HL),20H
+  F1ED    20 FB          C              JR   NZ,SPACE3
+  F1EF    2A F2AE        C      COEND:  LD   HL,(CURSP)
+  F1F2    7E             C              LD   A,(HL)
+  F1F3    32 F2B2        C              LD   (MERKUR),A
+  F1F6    36 5F          C      ON1:    LD   (HL),CURSOR
+  F1F8    3E 01          C              LD   A,CPMMOD
+  F1FA    D3 1E          C              OUT  (MAP),A
+  F1FC    E1             C              POP  HL
+  F1FD    D1             C              POP  DE
+  F1FE    C1             C              POP  BC
+  F1FF    F1             C              POP  AF
+  F200    ED 7B F656     C              LD   SP,(SAVSTK)
+  F204    FB             C              EI
+  F205    C9             C              RET
+                         C      ;
+  F206    F3             C      CONIN:  DI
+  F207    ED 73 F656     C              LD   (SAVSTK),SP
 	MACRO-80 3.44	09-Dec-81	PAGE	1-23
 
 
-  F1FF    D3 1E          C              OUT  (MAP),A      ;> Interrupt-Freigabe
-  F201    FB             C              EI                ;>
-  F202    3A E67B        C      COIN3:  LD   A,(TZ)       ;Tastaturzaehler?
-  F205    B7             C              OR   A
-  F206    20 15          C              JR   NZ,KEY       ;Taste gedrueckt
-  F208    0B             C              DEC  BC
-  F209    78             C              LD   A,B
-  F20A    B1             C              OR   C
-  F20B    20 F5          C              JR   NZ,COIN3     ;Warteschleife
-  F20D    F3             C              DI                ;>
-  F20E    3E 00          C              LD   A,AC1MOD     ;> Interrupt-Sperre
-  F210    D3 1E          C              OUT  (MAP),A      ;>
-  F212    3E 5F          C              LD   A,CURSOR
-  F214    BE             C              CP   (HL)
-  F215    20 E1          C              JR   NZ,COIN1
-  F217    3A F292        C              LD   A,(MERKUR)
-  F21A    77             C              LD   (HL),A
-  F21B    18 DD          C              JR   COIN2
+  F20B    31 F6D6        C              LD   SP,BIOSTK
+  F20E    C5             C              PUSH BC
+  F20F    D5             C              PUSH DE
+  F210    E5             C              PUSH HL
+  F211    3E 00          C              LD   A,AC1MOD
+  F213    D3 1E          C              OUT  (MAP),A
+  F215    2A F2AE        C              LD   HL,(CURSP)
+  F218    36 5F          C      COIN1:  LD   (HL),CURSOR
+  F21A    01 6000        C      COIN2:  LD   BC,6000H     ;Kursorblinkfrequenz
+  F21D    3E 01          C              LD   A,CPMMOD     ;>
+  F21F    D3 1E          C              OUT  (MAP),A      ;> Interrupt-Freigabe
+  F221    FB             C              EI                ;>
+  F222    3A E67B        C      COIN3:  LD   A,(TZ)       ;Tastaturzaehler?
+  F225    B7             C              OR   A
+  F226    20 15          C              JR   NZ,KEY       ;Taste gedrueckt
+  F228    0B             C              DEC  BC
+  F229    78             C              LD   A,B
+  F22A    B1             C              OR   C
+  F22B    20 F5          C              JR   NZ,COIN3     ;Warteschleife
+  F22D    F3             C              DI                ;>
+  F22E    3E 00          C              LD   A,AC1MOD     ;> Interrupt-Sperre
+  F230    D3 1E          C              OUT  (MAP),A      ;>
+  F232    3E 5F          C              LD   A,CURSOR
+  F234    BE             C              CP   (HL)
+  F235    20 E1          C              JR   NZ,COIN1
+  F237    3A F2B2        C              LD   A,(MERKUR)
+  F23A    77             C              LD   (HL),A
+  F23B    18 DD          C              JR   COIN2
                          C      ;
-  F21D    F3             C      KEY:    DI                ;>
-  F21E    3E 00          C              LD   A,AC1MOD     ;> Interrupt-Sperre
-  F220    D3 1E          C              OUT  (MAP),A      ;>
-  F222    3A F292        C              LD   A,(MERKUR)   ;Taste gedrueckt
-  F225    77             C              LD   (HL),A       ;Cursor weg
-  F226    21 E67D        C              LD   HL,TZ+2
-  F229    56             C              LD   D,(HL)
-  F22A    2B             C              DEC  HL
-  F22B    5E             C              LD   E,(HL)
-  F22C    34             C              INC  (HL)
-  F22D    CB 9E          C              RES  3,(HL)
-  F22F    2B             C              DEC  HL
-  F230    35             C              DEC  (HL)         ;Tastaturzaehler
-  F231    3E 01          C              LD   A,CPMMOD
-  F233    D3 1E          C              OUT  (MAP),A
-  F235    1A             C              LD   A,(DE)       ;Tastencode
-  F236    E1             C              POP  HL
-  F237    D1             C              POP  DE
-  F238    C1             C              POP  BC
-  F239    ED 7B F5C9     C              LD   SP,(SAVSTK)
-  F23D    FB             C              EI
-  F23E    C9             C              RET
+  F23D    F3             C      KEY:    DI                ;>
+  F23E    3E 00          C              LD   A,AC1MOD     ;> Interrupt-Sperre
+  F240    D3 1E          C              OUT  (MAP),A      ;>
+  F242    3A F2B2        C              LD   A,(MERKUR)   ;Taste gedrueckt
+  F245    77             C              LD   (HL),A       ;Cursor weg
+  F246    21 E67D        C              LD   HL,TZ+2
+  F249    56             C              LD   D,(HL)
+  F24A    2B             C              DEC  HL
+  F24B    5E             C              LD   E,(HL)
+  F24C    34             C              INC  (HL)
+  F24D    CB 9E          C              RES  3,(HL)
+  F24F    2B             C              DEC  HL
+  F250    35             C              DEC  (HL)         ;Tastaturzaehler
+  F251    3E 01          C              LD   A,CPMMOD
+  F253    D3 1E          C              OUT  (MAP),A
+  F255    1A             C              LD   A,(DE)       ;Tastencode
+  F256    E1             C              POP  HL
+  F257    D1             C              POP  DE
+  F258    C1             C              POP  BC
+  F259    ED 7B F656     C              LD   SP,(SAVSTK)
+  F25D    FB             C              EI
+  F25E    C9             C              RET
                          C      ;
-  F23F    3A E67B        C      CONST:  LD   A,(TZ)       ;Tastaturzaehler?
-  F242    B7             C              OR   A
-  F243    C8             C              RET  Z            ;keine Taste
-  F244    3E FF          C              LD   A,0FFH
-  F246    C9             C              RET
+  F25F    3A E67B        C      CONST:  LD   A,(TZ)       ;Tastaturzaehler?
+  F262    B7             C              OR   A
+  F263    C8             C              RET  Z            ;keine Taste
+  F264    3E FF          C              LD   A,0FFH
+  F266    C9             C              RET
                          C      ;
-  F247    ED 73 F284     C      ISRTAS: LD   (INSTK),SP   ;DI kann wegbleiben
-  F24B    31 F28E        C              LD   SP,INSTK1
-  F24E    F5             C              PUSH AF
-  F24F    C5             C              PUSH BC
-  F250    E5             C              PUSH HL
-  F251    DB 04          C              IN   A,(PIO1AD)
-  F253    B7             C              OR   A            ;Taste gedrueckt?
-  F254    28 24          C              JR   Z,ISRTAE
-  F256    21 E67B        C              LD   HL,TZ
-  F259    CB 5E          C              BIT  3,(HL)       ;TAPU - Ueberlauf?
-  F25B    20 1D          C              JR   NZ,ISRTAE
-  F25D    CB BF          C              RES  7,A
+  F267    ED 73 F2A4     C      ISRTAS: LD   (INSTK),SP   ;DI kann wegbleiben
+  F26B    31 F2AE        C              LD   SP,INSTK1
 	MACRO-80 3.44	09-Dec-81	PAGE	1-24
 
 
-  F25F    34             C              INC  (HL)         ;Zaehler++
-  F260    2A E67E        C              LD   HL,(TZIN)
-  F263    77             C              LD   (HL),A
-  F264    23             C              INC  HL
-  F265    CB 9D          C              RES  3,L
-  F267    22 E67E        C              LD   (TZIN),HL
-  F26A    01 1E0B        C              LD   BC,1E0BH     ;Zeitschleife 100 ms
-  F26D    0B             C      ISRZS:  DEC  BC
-  F26E    78             C              LD   A,B
-  F26F    B1             C              OR   C
-  F270    20 FB          C              JR   NZ,ISRZS
-  F272    3E B7          C              LD   A,0B7H       ;weitere Interrupts loeschen
-  F274    D3 06          C              OUT  (PIO1AC),A   ;--> Entprellung
-  F276    3E 7F          C              LD   A,7FH
-  F278    D3 06          C              OUT  (PIO1AC),A
-  F27A    E1             C      ISRTAE: POP  HL
-  F27B    C1             C              POP  BC
-  F27C    F1             C              POP  AF
-  F27D    ED 7B F284     C              LD   SP,(INSTK)
-  F281    FB             C              EI
-  F282    ED 4D          C              RETI
+  F26E    F5             C              PUSH AF
+  F26F    C5             C              PUSH BC
+  F270    E5             C              PUSH HL
+  F271    DB 04          C              IN   A,(PIO1AD)
+  F273    B7             C              OR   A            ;Taste gedrueckt?
+  F274    28 24          C              JR   Z,ISRTAE
+  F276    21 E67B        C              LD   HL,TZ
+  F279    CB 5E          C              BIT  3,(HL)       ;TAPU - Ueberlauf?
+  F27B    20 1D          C              JR   NZ,ISRTAE
+  F27D    CB BF          C              RES  7,A
+  F27F    34             C              INC  (HL)         ;Zaehler++
+  F280    2A E67E        C              LD   HL,(TZIN)
+  F283    77             C              LD   (HL),A
+  F284    23             C              INC  HL
+  F285    CB 9D          C              RES  3,L
+  F287    22 E67E        C              LD   (TZIN),HL
+  F28A    01 1E0B        C              LD   BC,1E0BH     ;Zeitschleife 100 ms
+  F28D    0B             C      ISRZS:  DEC  BC
+  F28E    78             C              LD   A,B
+  F28F    B1             C              OR   C
+  F290    20 FB          C              JR   NZ,ISRZS
+  F292    3E B7          C              LD   A,0B7H       ;weitere Interrupts loeschen
+  F294    D3 06          C              OUT  (PIO1AC),A   ;--> Entprellung
+  F296    3E 7F          C              LD   A,7FH
+  F298    D3 06          C              OUT  (PIO1AC),A
+  F29A    E1             C      ISRTAE: POP  HL
+  F29B    C1             C              POP  BC
+  F29C    F1             C              POP  AF
+  F29D    ED 7B F2A4     C              LD   SP,(INSTK)
+  F2A1    FB             C              EI
+  F2A2    ED 4D          C              RETI
                          C      ;
-  F284                   C      INSTK:  DEFS 10,0         ;Stack fuer ISR
-  F28E                   C      INSTK1:
+  F2A4                   C      INSTK:  DEFS 10,0         ;Stack fuer ISR
+  F2AE                   C      INSTK1:
                          C      ;
-  F28E    17FF           C      CURSP:  DEFW 17FFH        ;Kursorposition
-  F290    00             C              DEFB 0
-  F291    00             C      ESCCNT: DEFB 0
-  F292                   C      MERKUR: DEFS 1,0
+  F2AE    17FF           C      CURSP:  DEFW 17FFH        ;Kursorposition
+  F2B0    00             C              DEFB 0
+  F2B1    00             C      ESCCNT: DEFB 0
+  F2B2                   C      MERKUR: DEFS 1,0
                          C      ;
                                 ;
-  F293    3A F424               WRITE:  LD   A,(DRIVE)
-  F296    FE 00                         CP   0
-  F298    CA EEED                       JP   Z,WRRDSK
+  F2B3    21 0000               SELDSK: LD   HL,0         ;HL=0 --> kein LW
+  F2B6    3A F490                       LD   A,(NDISK)    ;Anzahl der LW
+  F2B9    5F                            LD   E,A
+  F2BA    79                            LD   A,C          ;C = akt. LW
+  F2BB    BB                            CP   E
+  F2BC    D0                            RET  NC           ;akt. LW >= NDISK
+  F2BD    69                            LD   L,C
+  F2BE    29                            ADD  HL,HL
+  F2BF    29                            ADD  HL,HL
+  F2C0    29                            ADD  HL,HL
+  F2C1    29                            ADD  HL,HL
+  F2C2    11 F3DA                       LD   DE,DPH
+  F2C5    19                            ADD  HL,DE        ;zugeordneter DPH --> HL
                                         IFDEF FLOPPY
-  F29B    3D                            DEC  A
-  F29C    E6 FE                         AND  0FEH
-  F29E    CA E86F                       JP   Z,WRFLO
-                                        ENDIF
-  F2A1    3E 01                         LD   A,1          ;ERROR
-  F2A3    C9                            RET
                                 ;
-  F2A4    3A F424               READ:   LD   A,(DRIVE)
-  F2A7    FE 00                         CP   0
-  F2A9    CA EEE6                       JP   Z,RDRDSK
-                                        IFDEF FLOPPY
-  F2AC    3D                            DEC  A
-  F2AD    E6 FE                         AND  0FEH
-  F2AF    CA E8E1                       JP   Z,RDFLO
-                                        ENDIF
-  F2B2    3E 01                         LD   A,1          ;ERROR
-  F2B4    C9                            RET
+                                ;Das physische Geraet wird aus dem DPB-Zeiger im DPH bestimmt, da der
+                                ;CCP-Befehl SWAP die DPH's der Laufwerke vertauscht.
                                 ;
-  F2B5    C3 F06F               LIST:   JP   CONOUT
-                                ;
-  F2B8    3E 00                 LISTST: LD   A,0          ;nicht bereit
-  F2BA    C9                            RET
-                                ;
-  F2BB    C3 F06F               PUNCH:  JP   CONOUT
-                                ;
+  F2C6    E5                            PUSH HL
 	MACRO-80 3.44	09-Dec-81	PAGE	1-25
 
 
-  F2BE    C3 F1E6               READER: JP   CONIN
-                                ;
-  F2C1    21 F35C               DERROR: LD   HL,TEXT2
-  F2C4    CD F2D3                       CALL OUTTXT
-  F2C7    21 F364               ERROR:  LD   HL,TEXT3
-  F2CA    CD F2D3                       CALL OUTTXT
-                                        IFDEF FLOPPY
-  F2CD    CD E951                       CALL MOTOFF       ;Floppy-Motor ausschalten
+  F2C7    11 000A                       LD   DE,10        ;Offset DPB-Zeiger im DPH
+  F2CA    19                            ADD  HL,DE
+  F2CB    5E                            LD   E,(HL)
+  F2CC    23                            INC  HL
+  F2CD    56                            LD   D,(HL)       ;DE = DPB-Adresse
+  F2CE    0E 00                         LD   C,0          ;0 = RAM-Disk
+  F2D0    21 F40A                       LD   HL,DPB0
+  F2D3    A7                            AND  A
+  F2D4    ED 52                         SBC  HL,DE
+  F2D6    28 0A                         JR   Z,SELDS1
+  F2D8    0C                            INC  C            ;1 = Floppy-Drive 0
+  F2D9    21 F41B                       LD   HL,DPB1
+  F2DC    A7                            AND  A
+  F2DD    ED 52                         SBC  HL,DE
+  F2DF    28 01                         JR   Z,SELDS1
+  F2E1    0C                            INC  C            ;2 = Floppy-Drive 1
+  F2E2    E1                    SELDS1: POP  HL
+  F2E3    79                            LD   A,C
+  F2E4    32 F491                       LD   (DRIVE),A    ;Merker fuer akt. (physisches) LW
+  F2E7    B7                            OR   A            ;RAM-Disk?
+  F2E8    C8                            RET  Z
+  F2E9    3D                            DEC  A
+  F2EA    32 EAE2                       LD   (UNIT),A     ;Floppy-Drive 0=780K, 1=800K
+                                        ELSE
+                                        LD   (DRIVE),A    ;Merker fuer akt. LW
                                         ENDIF
-  F2D0    C3 E733                       JP   WBOOT
+  F2ED    C9                            RET
                                 ;
-  F2D3    F5                    OUTTXT: PUSH AF
-  F2D4    C5                            PUSH BC
-  F2D5    7E                    TXTLOP: LD   A,(HL)
-  F2D6    FE 00                         CP   0
-  F2D8    28 07                         JR   Z,TXTEND
-  F2DA    4F                            LD   C,A
-  F2DB    CD F06F                       CALL CONOUT
-  F2DE    23                            INC  HL
-  F2DF    18 F4                         JR   TXTLOP
-  F2E1    C1                    TXTEND: POP  BC
-  F2E2    F1                            POP  AF
-  F2E3    C9                            RET
+  F2EE    3A F491               WRITE:  LD   A,(DRIVE)
+  F2F1    FE 00                         CP   0
+  F2F3    CA EF0A                       JP   Z,WRRDSK
+                                        IFDEF FLOPPY
+  F2F6    3D                            DEC  A
+  F2F7    E6 FE                         AND  0FEH
+  F2F9    CA E86F                       JP   Z,WRFLO
+                                        ENDIF
+  F2FC    3E 01                         LD   A,1          ;ERROR
+  F2FE    C9                            RET
                                 ;
-  F2E4    0C 1B 03 0B           TEXT1:  DEFB 0CH,1BH,03H,0BH
-  F2E8    20 43 50 2F                   DEFM ' CP/M 2.2  Version 1.53 fuer den AC1-2010 '
-  F2EC    4D 20 32 2E           
-  F2F0    32 20 20 56           
-  F2F4    65 72 73 69           
-  F2F8    6F 6E 20 31           
-  F2FC    2E 35 33 20           
-  F300    66 75 65 72           
-  F304    20 64 65 6E           
-  F308    20 41 43 31           
-  F30C    2D 32 30 31           
-  F310    30 20                 
-  F312    0D 0A 0A 0A                   DEFB 0DH,0AH,0AH,0AH
-  F316    41 3A 52 41                   DEFM 'A:RAM-Disk '
-  F31A    4D 2D 44 69           
-  F31E    73 6B 20              
-  F321    00                            DEFB 00H
-  F322    32 35 36 4B           TEXT1A: DEFM "256K"
-  F326    00                            DEFB 00H
-  F327    35 31 32 4B           TEXT1B: DEFM "512K"
-  F32B    00                            DEFB 00H
-  F32C    31 30 32 34           TEXT1C: DEFM "1024K"
-  F330    4B                    
-  F331    00                            DEFB 00H
-  F332    32 30 34 38           TEXT1D: DEFM "2048K"
-  F336    4B                    
-  F337    00                            DEFB 00H
-                                IFDEF FLOPPY
-  F338    20 20 42 3A           TEXT1E: DEFM '  B:Floppy 780K  C:Floppy 800K  '
-  F33C    46 6C 6F 70           
-  F340    70 79 20 37           
-  F344    38 30 4B 20           
-  F348    20 43 3A 46           
-  F34C    6C 6F 70 70           
-  F350    79 20 38 30           
-  F354    30 4B 20 20           
+  F2FF    3A F491               READ:   LD   A,(DRIVE)
+  F302    FE 00                         CP   0
+  F304    CA EF03                       JP   Z,RDRDSK
+                                        IFDEF FLOPPY
+  F307    3D                            DEC  A
+  F308    E6 FE                         AND  0FEH
+  F30A    CA E8EB                       JP   Z,RDFLO
+                                        ENDIF
+  F30D    3E 01                         LD   A,1          ;ERROR
+  F30F    C9                            RET
+                                ;
+  F310    C3 F08C               LIST:   JP   CONOUT
+                                ;
+  F313    3E FF                 LISTST: LD   A,0FFH       ;immer bereit (LIST --> CONOUT)
+  F315    C9                            RET
+                                ;
+  F316    C3 F08C               PUNCH:  JP   CONOUT
+                                ;
+  F319    C3 F206               READER: JP   CONIN
+                                ;
+  F31C                          DERROR:
 	MACRO-80 3.44	09-Dec-81	PAGE	1-26
 
 
+                                        IFDEF FLOPPY
+  F31C    AF                            XOR  A            ;offenen HST-Sector verwerfen, sonst
+  F31D    32 EAFB                       LD   (BLTEST),A   ;Endlosschleife WBOOT-WRITE4-DERROR
+  F320    21 EAE1                       LD   HL,CTAB
+  F323    22 EADE                       LD   (FDCCOM),HL
+  F326    3A 0004                       LD   A,(LWBYTE)   ;Warmstart mit LW A:, sonst scheitert
+  F329    E6 F0                         AND  0F0H         ;das Anmelden des defekten LW erneut
+  F32B    32 0004                       LD   (LWBYTE),A
+                                        ENDIF
+  F32E    21 F3C9               RDERR:  LD   HL,TEXT2     ;Einsprung fuer RAM-Disk Fehler
+  F331    CD F340                       CALL OUTTXT
+  F334    21 F3D1               ERROR:  LD   HL,TEXT3
+  F337    CD F340                       CALL OUTTXT
+                                        IFDEF FLOPPY
+  F33A    CD E965                       CALL MOTOFF       ;Floppy-Motor ausschalten
+                                        ENDIF
+  F33D    C3 E733                       JP   WBOOT
+                                ;
+  F340    F5                    OUTTXT: PUSH AF
+  F341    C5                            PUSH BC
+  F342    7E                    TXTLOP: LD   A,(HL)
+  F343    FE 00                         CP   0
+  F345    28 07                         JR   Z,TXTEND
+  F347    4F                            LD   C,A
+  F348    CD F08C                       CALL CONOUT
+  F34B    23                            INC  HL
+  F34C    18 F4                         JR   TXTLOP
+  F34E    C1                    TXTEND: POP  BC
+  F34F    F1                            POP  AF
+  F350    C9                            RET
+                                ;
+  F351    0C 1B 03 0B           TEXT1:  DEFB 0CH,1BH,03H,0BH
+  F355    20 43 50 2F                   DEFM ' CP/M 2.2  Version 1.54 fuer den AC1-2010 '
+  F359    4D 20 32 2E           
+  F35D    32 20 20 56           
+  F361    65 72 73 69           
+  F365    6F 6E 20 31           
+  F369    2E 35 34 20           
+  F36D    66 75 65 72           
+  F371    20 64 65 6E           
+  F375    20 41 43 31           
+  F379    2D 32 30 31           
+  F37D    30 20                 
+  F37F    0D 0A 0A 0A                   DEFB 0DH,0AH,0AH,0AH
+  F383    41 3A 52 41                   DEFM 'A:RAM-Disk '
+  F387    4D 2D 44 69           
+  F38B    73 6B 20              
+  F38E    00                            DEFB 00H
+  F38F    32 35 36 4B           TEXT1A: DEFM "256K"
+  F393    00                            DEFB 00H
+  F394    35 31 32 4B           TEXT1B: DEFM "512K"
+  F398    00                            DEFB 00H
+  F399    31 30 32 34           TEXT1C: DEFM "1024K"
+  F39D    4B                    
+  F39E    00                            DEFB 00H
+  F39F    32 30 34 38           TEXT1D: DEFM "2048K"
+  F3A3    4B                    
+  F3A4    00                            DEFB 00H
+                                IFDEF FLOPPY
+  F3A5    20 20 42 3A           TEXT1E: DEFM '  B:Floppy 780K  C:Floppy 800K  '
+	MACRO-80 3.44	09-Dec-81	PAGE	1-27
+
+
+  F3A9    46 6C 6F 70           
+  F3AD    70 79 20 37           
+  F3B1    38 30 4B 20           
+  F3B5    20 43 3A 46           
+  F3B9    6C 6F 70 70           
+  F3BD    79 20 38 30           
+  F3C1    30 4B 20 20           
                                 ELSE
                                 TEXT1E: DEFM ' (System-Track=255)  '
                                 ENDIF
-  F358    0D 0A 0A 00                   DEFB 0DH,0AH,0AH,00H
-  F35C    0D 0A                 TEXT2:  DEFB 0DH,0AH
-  F35E    44 69 73 6B                   DEFM 'Disk-'
-  F362    2D                    
-  F363    00                            DEFB 00H
-  F364    45 52 52 4F           TEXT3:  DEFM 'ERROR'
-  F368    52                    
-  F369    0D 0A 07 00                   DEFB 0DH,0AH,07H,00H
+  F3C5    0D 0A 0A 00                   DEFB 0DH,0AH,0AH,00H
+  F3C9    0D 0A                 TEXT2:  DEFB 0DH,0AH
+  F3CB    44 69 73 6B                   DEFM 'Disk-'
+  F3CF    2D                    
+  F3D0    00                            DEFB 00H
+  F3D1    45 52 52 4F           TEXT3:  DEFM 'ERROR'
+  F3D5    52                    
+  F3D6    0D 0A 07 00                   DEFB 0DH,0AH,07H,00H
                                 ;
-  F36D    0000                  DPH:    DEFW 0            ;RAM-Disk 256K
-  F36F    0000                          DEFW 0
-  F371    0000                          DEFW 0
-  F373    0000                          DEFW 0
-  F375    F425                          DEFW DIRBF
-  F377    F39D                          DEFW DPB0
-  F379    0000                          DEFW 0            ;weil nichtwechselbares Medium
-  F37B    F4A5                          DEFW ALL0
+  F3DA    0000                  DPH:    DEFW 0            ;RAM-Disk 256K
+  F3DC    0000                          DEFW 0
+  F3DE    0000                          DEFW 0
+  F3E0    0000                          DEFW 0
+  F3E2    F492                          DEFW DIRBF
+  F3E4    F40A                          DEFW DPB0
+  F3E6    0000                          DEFW 0            ;weil nichtwechselbares Medium
+  F3E8    F512                          DEFW ALL0
                                 ;
                                 IFDEF FLOPPY
-  F37D    0000                          DEFW 0            ;Floppy 780K
-  F37F    0000                          DEFW 0
-  F381    0000                          DEFW 0
-  F383    0000                          DEFW 0
-  F385    F425                          DEFW DIRBF
-  F387    F3AE                          DEFW DPB1
-  F389    F557                          DEFW CHK1
-  F38B    F525                          DEFW ALL1
+  F3EA    0000                          DEFW 0            ;Floppy 780K
+  F3EC    0000                          DEFW 0
+  F3EE    0000                          DEFW 0
+  F3F0    0000                          DEFW 0
+  F3F2    F492                          DEFW DIRBF
+  F3F4    F41B                          DEFW DPB1
+  F3F6    F5C4                          DEFW CHK1
+  F3F8    F592                          DEFW ALL1
                                 ;
-  F38D    0000                          DEFW 0            ;Floppy 800K
-  F38F    0000                          DEFW 0
-  F391    0000                          DEFW 0
-  F393    0000                          DEFW 0
-  F395    F425                          DEFW DIRBF
-  F397    F3BF                          DEFW DPB2
-  F399    F5A9                          DEFW CHK2
-  F39B    F577                          DEFW ALL2
+  F3FA    0000                          DEFW 0            ;Floppy 800K
+  F3FC    0000                          DEFW 0
+  F3FE    0000                          DEFW 0
+  F400    0000                          DEFW 0
+  F402    F492                          DEFW DIRBF
+  F404    F42C                          DEFW DPB2
+  F406    F626                          DEFW CHK2
+  F408    F5F4                          DEFW ALL2
                                 ENDIF
                                 ;
                                 ;Disk-Parameter-Block  RAM-Disk A: 256K
                                 ;
-  F39D    0040                  DPB0:   DEFW 64           ;64 Sectoren/Track (Rec/Trk) = 8 Kbyte/Track
-  F39F    03                            DEFB 3            ;Blockgroesse = 1 Kbyte
-  F3A0    07                            DEFB 7
-  F3A1    00                            DEFB 0            ;8-Bit Blockadressen im FCB/DIR, da weniger als 255 Bloecke
-  F3A2    00F7                          DEFW 247          ;248 * 1 Kbyte-Bloecke  -> 256k-8k(System)=248k(CP/M) ( - 2k(DIR) -> 246k (NETTO f. Daten))
-  F3A4    003F                          DEFW 63           ;64 DIR - Eintaege
-  F3A6    00C0                          DEFW 0C0H         ;2 DIR-Bloecke
-  F3A8    0000                          DEFW 0            ;weil nichtwechselbares Medium
-  F3AA    0001                          DEFW 1            ;8 Kbyte System / Track-Offset
+  F40A    0040                  DPB0:   DEFW 64           ;64 Sectoren/Track (Rec/Trk) = 8 Kbyte/Track
+  F40C    03                            DEFB 3            ;Blockgroesse = 1 Kbyte
+  F40D    07                            DEFB 7
+  F40E    00                            DEFB 0            ;8-Bit Blockadressen im FCB/DIR, da weniger als 255 Bloecke
+  F40F    00F7                          DEFW 247-RSV1K    ;248 * 1 Kbyte-Bloecke  -> 256k-8k(System)=248k(CP/M) ( - 2k(DIR) -> 246k (NETTO f. Daten))
+  F411    003F                          DEFW 63           ;64 DIR - Eintaege
+  F413    00C0                          DEFW 0C0H         ;2 DIR-Bloecke
+  F415    0000                          DEFW 0            ;weil nichtwechselbares Medium
+  F417    0001                          DEFW 1            ;8 Kbyte System / Track-Offset
                                 ;
-  F3AC    0000                          DEFW 0
+	MACRO-80 3.44	09-Dec-81	PAGE	1-28
+
+
+  F419    0000                          DEFW 0
                                 ;
                                 IFDEF FLOPPY
                                 ;
                                 ;Disk-Parameter-Block  Floppy B: 780K
                                 ;
-  F3AE    0050                  DPB1:   DEFW 80           ;80 Sectoren/Track
-	MACRO-80 3.44	09-Dec-81	PAGE	1-27
-
-
-  F3B0    04                            DEFB 4            ;Blockgroesse = 2 Kbyte
-  F3B1    0F                            DEFB 15
-  F3B2    00                            DEFB 0
-  F3B3    0185                          DEFW 389          ;390 * 2 Kbyte - Bloecke
-  F3B5    007F                          DEFW 127          ;128 DIR - Eintraege
-  F3B7    00C0                          DEFW 0C0H         ;pro DIR-Block 1Bit gesetzt
-  F3B9    0020                          DEFW 32
-  F3BB    0002                          DEFW 2            ;20 Kbyte System
+  F41B    0050                  DPB1:   DEFW 80           ;80 Sectoren/Track
+  F41D    04                            DEFB 4            ;Blockgroesse = 2 Kbyte
+  F41E    0F                            DEFB 15
+  F41F    00                            DEFB 0
+  F420    0185                          DEFW 389          ;390 * 2 Kbyte - Bloecke
+  F422    007F                          DEFW 127          ;128 DIR - Eintraege
+  F424    00C0                          DEFW 0C0H         ;pro DIR-Block 1Bit gesetzt
+  F426    0020                          DEFW 32
+  F428    0002                          DEFW 2            ;20 Kbyte System
                                 ;
-  F3BD    0000                          DEFW 0
+  F42A    0000                          DEFW 0
                                 ;
                                 ;
                                 ;Disk-Parameter-Block  Floppy C: 800K
                                 ;
-  F3BF    0050                  DPB2:   DEFW 80           ;80 Sectoren/Track
-  F3C1    04                            DEFB 4            ;Blockgroesse = 2 Kbyte
-  F3C2    0F                            DEFB 15
-  F3C3    00                            DEFB 0
-  F3C4    018F                          DEFW 399          ;400 * 2 Kbyte - Bloecke
-  F3C6    00BF                          DEFW 191          ;192 DIR - Eintraege
-  F3C8    00E0                          DEFW 0E0H         ;3 DIR-Bloecke
-  F3CA    0030                          DEFW 48
-  F3CC    0000                          DEFW 0            ;0 Kbyte System
+  F42C    0050                  DPB2:   DEFW 80           ;80 Sectoren/Track
+  F42E    04                            DEFB 4            ;Blockgroesse = 2 Kbyte
+  F42F    0F                            DEFB 15
+  F430    00                            DEFB 0
+  F431    018F                          DEFW 399          ;400 * 2 Kbyte - Bloecke
+  F433    00BF                          DEFW 191          ;192 DIR - Eintraege
+  F435    00E0                          DEFW 0E0H         ;3 DIR-Bloecke
+  F437    0030                          DEFW 48
+  F439    0000                          DEFW 0            ;0 Kbyte System
                                 ;
-  F3CE    0000                          DEFW 0
+  F43B    0000                          DEFW 0
                                 ENDIF
                                 ;
                                 ;Disk-Parameter-Bloecke fuer RAM-Disk 512 / 1024 / 2048 KByte
                                 ;
                                 ;RAM-Disk 512 KByte  LW A:
-  F3D0    0040                  DP512:  DEFW 64           ;64 Sectoren/Track (Rec/Trk) = 8 Kbyte/Track
-  F3D2    04                            DEFB 4            ;Blockgroesse = 2 Kbyte
-  F3D3    0F                            DEFB 15
-  F3D4    01                            DEFB 1            ;8-Bit Blockadressen im FCB/DIR, da weniger als 255 Bloecke
-  F3D5    00FB                          DEFW 251          ;252 * 2 Kbyte-Bloecke  -> 512k-8k(System)=504k(CP/M) ( - 2k(DIR) -> 502k (NETTO f. Daten))
-  F3D7    003F                          DEFW 63           ;64 DIR - Eintaege
-  F3D9    0080                          DEFW 080H         ;1 DIR-Block
-  F3DB    0000                          DEFW 0            ;weil nichtwechselbares Medium
-  F3DD    0001                          DEFW 1            ;8 Kbyte System / Track-Offset
+  F43D    0040                  DP512:  DEFW 64           ;64 Sectoren/Track (Rec/Trk) = 8 Kbyte/Track
+  F43F    04                            DEFB 4            ;Blockgroesse = 2 Kbyte
+  F440    0F                            DEFB 15
+  F441    01                            DEFB 1            ;8-Bit Blockadressen im FCB/DIR, da weniger als 255 Bloecke
+  F442    00FB                          DEFW 251-RSV2K    ;252 * 2 Kbyte-Bloecke  -> 512k-8k(System)=504k(CP/M) ( - 2k(DIR) -> 502k (NETTO f. Daten))
+  F444    003F                          DEFW 63           ;64 DIR - Eintaege
+  F446    0080                          DEFW 080H         ;1 DIR-Block
+  F448    0000                          DEFW 0            ;weil nichtwechselbares Medium
+  F44A    0001                          DEFW 1            ;8 Kbyte System / Track-Offset
                                 ;
                                 ;RAM-Disk 1024 KByte  LW A:
-  F3DF    0040                  DP1024: DEFW 64           ;64 Sectoren/Track (Rec/Trk) = 8 Kbyte/Track
-  F3E1    04                            DEFB 4            ;Blockgroesse = 2 Kbyte
-  F3E2    0F                            DEFB 15
-  F3E3    00                            DEFB 0            ;16-Bit Blockadressen im FCB/DIR, da mehr als 255 Bloecke
-  F3E4    01FB                          DEFW 507          ;508 * 2 Kbyte-Bloecke  -> 1024k-8k(System)=1016k(CP/M) ( - 4k(DIR) -> 1012k (NETTO f. Daten))
-  F3E6    007F                          DEFW 127          ;128 DIR - Eintraege -> bei 64 DIR-Eintraegen bekommt man die RAM-Disk nicht voll
-  F3E8    00C0                          DEFW 0C0H         ;2 DIR-Bloecke
-  F3EA    0000                          DEFW 0            ;weil nichtwechselbares Medium
-  F3EC    0001                          DEFW 1            ;8 Kbyte System / Track-Offset
+  F44C    0040                  DP1024: DEFW 64           ;64 Sectoren/Track (Rec/Trk) = 8 Kbyte/Track
+  F44E    04                            DEFB 4            ;Blockgroesse = 2 Kbyte
+  F44F    0F                            DEFB 15
+  F450    00                            DEFB 0            ;16-Bit Blockadressen im FCB/DIR, da mehr als 255 Bloecke
+  F451    01FB                          DEFW 507-RSV2K    ;508 * 2 Kbyte-Bloecke  -> 1024k-8k(System)=1016k(CP/M) ( - 4k(DIR) -> 1012k (NETTO f. Daten))
+  F453    007F                          DEFW 127          ;128 DIR - Eintraege -> bei 64 DIR-Eintraegen bekommt man die RAM-Disk nicht voll
+  F455    00C0                          DEFW 0C0H         ;2 DIR-Bloecke
+  F457    0000                          DEFW 0            ;weil nichtwechselbares Medium
+  F459    0001                          DEFW 1            ;8 Kbyte System / Track-Offset
                                 ;
                                 ;RAM-Disk 2048 KByte  LW A:
-  F3EE    0040                  DP2048: DEFW 64           ;64 Sectoren/Track (Rec/Trk) = 8 Kbyte/Track
-  F3F0    04                            DEFB 4            ;Blockgroesse = 2 Kbyte
-  F3F1    0F                            DEFB 15
-  F3F2    00                            DEFB 0            ;16-Bit Blockadressen im FCB/DIR, da mehr als 255 Bloecke
-  F3F3    03FB                          DEFW 1019         ;1020 * 2 Kbyte-Bloecke  -> 2048k-8k(System)=2040k(CP/M) ( - 8k(DIR) -> 2032k (NETTO f. Daten))
-  F3F5    00FF                          DEFW 255          ;256 DIR - Eintraege
-  F3F7    00F0                          DEFW 0F0H         ;4 DIR-Bloecke
-  F3F9    0000                          DEFW 0            ;weil nichtwechselbares Medium
-	MACRO-80 3.44	09-Dec-81	PAGE	1-28
+  F45B    0040                  DP2048: DEFW 64           ;64 Sectoren/Track (Rec/Trk) = 8 Kbyte/Track
+	MACRO-80 3.44	09-Dec-81	PAGE	1-29
 
 
-  F3FB    0001                          DEFW 1            ;8 Kbyte System / Track-Offset
+  F45D    04                            DEFB 4            ;Blockgroesse = 2 Kbyte
+  F45E    0F                            DEFB 15
+  F45F    00                            DEFB 0            ;16-Bit Blockadressen im FCB/DIR, da mehr als 255 Bloecke
+  F460    03FB                          DEFW 1019-RSV2K   ;1020 * 2 Kbyte-Bloecke  -> 2048k-8k(System)=2040k(CP/M) ( - 8k(DIR) -> 2032k (NETTO f. Daten))
+  F462    00FF                          DEFW 255          ;256 DIR - Eintraege
+  F464    00F0                          DEFW 0F0H         ;4 DIR-Bloecke
+  F466    0000                          DEFW 0            ;weil nichtwechselbares Medium
+  F468    0001                          DEFW 1            ;8 Kbyte System / Track-Offset
                                 ;
                                 ; CP/M verlassen
                                 ;
-  F3FD    F3                    EXIT:   DI
-  F3FE    31 2000                       LD   SP,2000H
-  F401    21 D007                       LD   HL,CCP+7
-  F404    36 00                         LD   (HL),0       ;Kommandopuffer loeschen
-  F406    3E 00                         LD   A,AC1MOD
-  F408    D3 1E                         OUT  (MAP),A
-  F40A    3E 03                         LD   A,3          ;verbiete Interrupt
-  F40C    D3 06                         OUT  (PIO1AC),A
-  F40E    3E 4F                         LD   A,4FH        ;PIO - Mode 1
-  F410    D3 06                         OUT  (PIO1AC),A
-  F412    21 103F                       LD   HL,103FH
-  F415    22 1800                       LD   (1800H),HL   ;neue Kursorposition
-  F418    3E 0F                         LD   A,0FH
-  F41A    36 20                 EXIT1:  LD   (HL),20H     ;letzte BS-Zeile loeschen
-  F41C    2B                            DEC  HL
-  F41D    BC                            CP   H
-  F41E    20 FA                         JR   NZ,EXIT1
-  F420    C3 07FD                       JP   GETCO        ;Ruecksprung in den AC1-Monitor
+  F46A    F3                    EXIT:   DI
+  F46B    31 2000                       LD   SP,2000H
+  F46E    21 D007                       LD   HL,CCP+7
+  F471    36 00                         LD   (HL),0       ;Kommandopuffer loeschen
+  F473    3E 00                         LD   A,AC1MOD
+  F475    D3 1E                         OUT  (MAP),A
+  F477    3E 03                         LD   A,3          ;verbiete Interrupt
+  F479    D3 06                         OUT  (PIO1AC),A
+  F47B    3E 4F                         LD   A,4FH        ;PIO - Mode 1
+  F47D    D3 06                         OUT  (PIO1AC),A
+  F47F    21 103F                       LD   HL,103FH
+  F482    22 1800                       LD   (1800H),HL   ;neue Kursorposition
+  F485    3E 0F                         LD   A,0FH
+  F487    36 20                 EXIT1:  LD   (HL),20H     ;letzte BS-Zeile loeschen
+  F489    2B                            DEC  HL
+  F48A    BC                            CP   H
+  F48B    20 FA                         JR   NZ,EXIT1
+  F48D    C3 07FD                       JP   GETCO        ;Ruecksprung in den AC1-Monitor
                                 ;
                                 ; RAM-Zellen
                                 ;
                                 IFDEF FLOPPY
-  F423    03                    NDISK:  DEFB 3            ;Anzahl der LW
+  F490    03                    NDISK:  DEFB 3            ;Anzahl der LW
                                 ELSE
                                 NDISK:  DEFB 1            ;Anzahl der LW
                                 TRACK:  DEFB 0            ;FLOPPY.INC ist ausgeblendet
                                 SECTOR: DEFB 1            ;TRACK muss dort bleiben, weil
                                 DMA:    DEFW 0080H        ;es in CTAB/CTAB2 verwendet wird
                                 ENDIF
-  F424    00                    DRIVE:  DEFB 0            ;Merker aktuelles LW
+  F491    00                    DRIVE:  DEFB 0            ;Merker aktuelles LW
                                 ;
-  F425                          DIRBF:  DEFS 80H,0
-  F4A5                          ALL0:   DEFS 128,0        ;Anzahl der Bit's = Anzahl der
+  F492                          DIRBF:  DEFS 80H,0
+  F512                          ALL0:   DEFS 128,0        ;Anzahl der Bit's = Anzahl der
                                 IFDEF FLOPPY
-  F525                          ALL1:   DEFS 50,0         ;Bloecke, die zu verwalten sind
-  F557                          CHK1:   DEFS 32,0         ;= CKS im DPB = DIR-Entrys/4
-  F577                          ALL2:   DEFS 50,0         ;Bloecke, die zu verwalten sind
-  F5A9                          CHK2:   DEFS 32,0         ;= CKS im DPB = DIR-Entrys/4
+  F592                          ALL1:   DEFS 50,0         ;Bloecke, die zu verwalten sind
+  F5C4                          CHK1:   DEFS 48,0         ;= CKS im DPB = DIR-Entrys/4 (800K: 48)
+  F5F4                          ALL2:   DEFS 50,0         ;Bloecke, die zu verwalten sind
+  F626                          CHK2:   DEFS 48,0         ;= CKS im DPB = DIR-Entrys/4 (800K: 48)
                                 ENDIF
                                 ;
-  F5C9                          SAVSTK: DEFS 80H,0
-  F649                          BIOSTK:
+  F656                          SAVSTK: DEFS 80H,0
+  F6D6                          BIOSTK:
                                 ;
-  F649    45 6E 64 20                   DEFM 'End of BIOS'
-  F64D    6F 66 20 42           
-  F651    49 4F 53              
+  F6D6    45 6E 64 20                   DEFM 'End of BIOS'
+  F6DA    6F 66 20 42           
+  F6DE    49 4F 53              
                                 ;
                                         .DEPHASE
                                         END
@@ -1824,85 +1894,87 @@
 Macros:
 
 Symbols:
-0000 	AC1MOD          0043 	AKWAIT          F4A5 	ALL0            
-F525 	ALL1            F577 	ALL2            D806 	BDOS            
-F137 	BEEP            F139 	BEEP0           F13B 	BEEP1           
-E600 	BIOS            F649 	BIOSTK          E603 	BIOSWB          
-EADE 	BLTEST          E688 	BOOT            E705 	BOOT2           
-E70D 	BOOT3           F10F 	BS              D000 	CCP             
-EFBA 	CCPRD           EFC6 	CCPRD1          EF98 	CCPWR           
-EFA4 	CCPWR1          0040 	CFDC            F557 	CHK1            
-F5A9 	CHK2            F16C 	CLRTES          F112 	CLS             
-F1CF 	COEND           F1AC 	COEND1          F1F8 	COIN1           
-F1FA 	COIN2           F202 	COIN3           F1E6 	CONIN           
-F06F 	CONOUT          F23F 	CONST           E846 	CPLW            
+0000 	AC1MOD          0043 	AKWAIT          F512 	ALL0            
+F592 	ALL1            F5F4 	ALL2            D806 	BDOS            
+F154 	BEEP            F156 	BEEP0           F158 	BEEP1           
+E600 	BIOS            F6D6 	BIOSTK          E603 	BIOSWB          
+EAFB 	BLTEST          E688 	BOOT            E705 	BOOT2           
+E70D 	BOOT3           F12C 	BS              D000 	CCP             
+EFD7 	CCPRD           EFE3 	CCPRD1          EFB5 	CCPWR           
+EFC1 	CCPWR1          0040 	CFDC            F5C4 	CHK1            
+F626 	CHK2            F189 	CLRTES          F12F 	CLS             
+F1EF 	COEND           F1C9 	COEND1          F218 	COIN1           
+F21A 	COIN2           F222 	COIN3           F206 	CONIN           
+F08C 	CONOUT          F25F 	CONST           E846 	CPLW            
 E86D 	CPLW1           E865 	CPLW2           E84C 	CPLW3           
 0001 	CPMMOD          E7FC 	CPSEC           E806 	CPSEC1          
-E814 	CPSEC2          E81C 	CPSEC3          F108 	CR              
-EAC4 	CTAB            EAD5 	CTAB2           F12E 	CUHOME          
-F19F 	CUOFF           F18D 	CUON            F151 	CURECH          
-005F 	CURSOR          F28E 	CURSP           F15E 	CURSUP          
-F154 	DEL             E9B2 	DEL1            E9AF 	DELAY           
-F176 	DELEND          F182 	DELLIN          F2C1 	DERROR          
-0041 	DFDC            F097 	DIPOS           F0A6 	DIPOS1          
-F425 	DIRBF           E780 	DISK            E793 	DISK1           
-E7A5 	DISK2           0044 	DL175           EABF 	DMA             
-F3DF 	DP1024          F3EE 	DP2048          F3D0 	DP512           
-F39D 	DPB0            F3AE 	DPB1            F3BF 	DPB2            
-E7BD 	DPB780          E7AC 	DPB800          F36D 	DPH             
-F424 	DRIVE           E7E5 	DSK780          E7CE 	DSK800          
-E7AB 	DSKSET          EACC 	DTL             EACA 	EOT             
-F2C7 	ERROR           F126 	ESCAPE          F291 	ESCCNT          
-F3FD 	EXIT            F41A 	EXIT1           EAC1 	FDCCOM          
-EAE1 	FDMA            EAE0 	FLFLAG          0001 	FLOPPY          
-07FD 	GETCO           EACB 	GPL             EAC7 	HEAD            
-E66A 	HOME            E92D 	HSTRD           E930 	HSTWR           
-E82F 	INHEAD          EA31 	INITF1          EA37 	INITF2          
-EA43 	INITF3          EA21 	INITFL          F060 	INITOK          
-EF40 	INITR1          EF62 	INITR2          EF70 	INITR3          
-EF7C 	INITR4          EF2A 	INITRD          F284 	INSTK           
-F28E 	INSTK1          0003 	IOBYTE          E9DB 	IRDY            
-F27A 	ISRTAE          F247 	ISRTAS          F26D 	ISRZS           
-FF80 	IV              F21D 	KEY             F149 	LF              
-F2B5 	LIST            F2B8 	LISTST          0004 	LWBYTE          
-001E 	MAP             F292 	MERKUR          E9FF 	MODE0           
-EA05 	MODE1           E951 	MOTOFF          E91E 	MOTON           
-E93A 	MOTOR0          E938 	MOTOR1          EAC9 	N               
-EACD 	N2              F423 	NDISK           F05A 	NOTXT           
-F1D6 	ON1             E93E 	ONLOOP          F2D3 	OUTTXT          
-F1AA 	OUTZEI          0006 	PIO1AC          0004 	PIO1AD          
-0007 	PIO1BC          0005 	PIO1BD          E676 	PLATZ           
-E95E 	PRECOM          F2BB 	PUNCH           EA7A 	R8272           
-E9B6 	RBYTE           00E0 	RDADR           EEF4 	RDARI           
-E8E1 	RDFLO           EEE1 	RDMERK          EEE6 	RDRDSK          
-EEE5 	RDSIZE          EFDC 	RDTEST          EFE8 	RDTST1          
-EFFA 	RDTST2          F00A 	RDTST3          F01C 	RDTST4          
-F027 	RDTST5          F038 	RDTXT           E98F 	RDY             
-F2A4 	READ            E8FE 	READ1           F2BE 	READER          
-EA14 	REGDEL          EACE 	RESLT           E9BF 	RRSLT           
+E814 	CPSEC2          E81C 	CPSEC3          F125 	CR              
+EAE1 	CTAB            EAF2 	CTAB2           F14B 	CUHOME          
+F1BC 	CUOFF           F1AA 	CUON            F16E 	CURECH          
+005F 	CURSOR          F2AE 	CURSP           F17B 	CURSUP          
+F171 	DEL             E9C9 	DEL1            E9C6 	DELAY           
+F193 	DELEND          F19F 	DELLIN          F31C 	DERROR          
+0041 	DFDC            F0B4 	DIPOS           F0C3 	DIPOS1          
+F492 	DIRBF           E780 	DISK            E793 	DISK1           
+E7A5 	DISK2           0044 	DL175           EADC 	DMA             
+F44C 	DP1024          F45B 	DP2048          F43D 	DP512           
+F40A 	DPB0            F41B 	DPB1            F42C 	DPB2            
+E7BD 	DPB780          E7AC 	DPB800          F3DA 	DPH             
+F491 	DRIVE           E7E5 	DSK780          E7CE 	DSK800          
+E7AB 	DSKSET          EAE9 	DTL             EAE7 	EOT             
+F334 	ERROR           F143 	ESCAPE          F2B1 	ESCCNT          
+F46A 	EXIT            F487 	EXIT1           EADE 	FDCCOM          
+EAFE 	FDMA            EAFD 	FLFLAG          0001 	FLOPPY          
+07FD 	GETCO           EAE8 	GPL             EAE4 	HEAD            
+E64B 	HOME            E938 	HSTRD           E93B 	HSTWR           
+E82F 	INHEAD          EA48 	INITF1          EA4E 	INITF2          
+EA5D 	INITF3          EA38 	INITFL          F07D 	INITOK          
+EF5D 	INITR1          EF7F 	INITR2          EF8D 	INITR3          
+EF99 	INITR4          EF47 	INITRD          F2A4 	INSTK           
+F2AE 	INSTK1          0003 	IOBYTE          E9F2 	IRDY            
+F29A 	ISRTAE          F267 	ISRTAS          F28D 	ISRZS           
+FF80 	IV              F23D 	KEY             F166 	LF              
+F310 	LIST            F313 	LISTST          0004 	LWBYTE          
+001E 	MAP             F2B2 	MERKUR          EA16 	MODE0           
+EA1C 	MODE1           E965 	MOTOFF          E929 	MOTON           
+E945 	MOTOR0          E943 	MOTOR1          EAE6 	N               
+EAEA 	N2              F490 	NDISK           F077 	NOTXT           
+F1F6 	ON1             E94C 	ONLOOP          F340 	OUTTXT          
+F1C7 	OUTZEI          0006 	PIO1AC          0004 	PIO1AD          
+0007 	PIO1BC          0005 	PIO1BD          E657 	PLATZ           
+E972 	PRECOM          F316 	PUNCH           EA94 	R8272           
+E9CD 	RBYTE           00E0 	RDADR           EF11 	RDARI           
+F32E 	RDERR           E8EB 	RDFLO           EEFE 	RDMERK          
+EF03 	RDRDSK          EF02 	RDSIZE          EFF9 	RDTEST          
+F005 	RDTST1          F017 	RDTST2          F027 	RDTST3          
+F039 	RDTST4          F044 	RDTST5          F055 	RDTXT           
+E9A6 	RDY             F2FF 	READ            E909 	READ1           
+F319 	READER          EA2B 	REGDEL          EAEB 	RESLT           
 	MACRO-80 3.44	09-Dec-81	PAGE	S-1
 
 
-E9C7 	RRSLT1          E9EC 	RW              E9F9 	RW1             
-EA02 	RW2             EAB5 	RWEND           EA7F 	RWIT            
-EA92 	RWOP            EADF 	RWTEST          F5C9 	SAVSTK          
-E969 	SDS             EABE 	SECTOR          EAC8 	SECTR           
-E660 	SECTRN          E973 	SEEK            E656 	SELDS1          
-E641 	SELDSK          EA5F 	SENSE           E671 	SETDMA          
-E665 	SETSEC          E66C 	SETTRK          E984 	SKBSY           
-F16E 	SPACE1          F17B 	SPACE2          F1CA 	SPACE3          
-E9EA 	STAB            EAC3 	STREG           E680 	TAPU            
-F2E4 	TEXT1           F322 	TEXT1A          F327 	TEXT1B          
-F32C 	TEXT1C          F332 	TEXT1D          F338 	TEXT1E          
-F35C 	TEXT2           F364 	TEXT3           F05E 	TICK            
-EAC6 	TRACK           F2E1 	TXTEND          F2D5 	TXTLOP          
+E9D6 	RRSLT           E9DE 	RRSLT1          0000 	RSV1K           
+0000 	RSV2K           EA03 	RW              EA10 	RW1             
+EA19 	RW2             EAD2 	RWEND           EA99 	RWIT            
+EAAC 	RWOP            EAFC 	RWTEST          F656 	SAVSTK          
+E97D 	SDS             EADB 	SECTOR          EAE5 	SECTR           
+E641 	SECTRN          E987 	SEEK            F2E2 	SELDS1          
+F2B3 	SELDSK          EA79 	SENSE           E652 	SETDMA          
+E646 	SETSEC          E64D 	SETTRK          E99B 	SKBSY           
+F18B 	SPACE1          F198 	SPACE2          F1EA 	SPACE3          
+EA01 	STAB            EAE0 	STREG           E680 	TAPU            
+F351 	TEXT1           F38F 	TEXT1A          F394 	TEXT1B          
+F399 	TEXT1C          F39F 	TEXT1D          F3A5 	TEXT1E          
+F3C9 	TEXT2           F3D1 	TEXT3           F07B 	TICK            
+EAE3 	TRACK           F34E 	TXTEND          F342 	TXTLOP          
 E67B 	TZ              E67E 	TZIN            E67C 	TZOUT           
-EAC5 	UNIT            F162 	UP1             F0BA 	VERGL           
-EA73 	W8272           E733 	WBOOT           E751 	WBOOT1          
-E999 	WCOM            E99C 	WCOM1           E86F 	WRFLO           
-F293 	WRITE           E88B 	WRITE1          E89B 	WRITE2          
-E8AE 	WRITE3          E8C7 	WRITE4          EEED 	WRRDSK          
-F056 	YESTXT          EA16 	ZEIT1           
+EAE2 	UNIT            F17F 	UP1             F0D7 	VERGL           
+EA8D 	W8272           E733 	WBOOT           E751 	WBOOT1          
+E9B0 	WCOM            E9B3 	WCOM1           E8CD 	WRERR           
+E86F 	WRFLO           F2EE 	WRITE           E88B 	WRITE1          
+E89B 	WRITE2          E8B4 	WRITE3          E8D1 	WRITE4          
+E8C1 	WRITE5          EF0A 	WRRDSK          F073 	YESTXT          
+EA2D 	ZEIT1           
 
 
 

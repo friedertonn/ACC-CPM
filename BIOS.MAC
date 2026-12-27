@@ -6,7 +6,7 @@
 ;       *                                                              *
 ;       *  ACC-BIOS fuer den AC1-2010                                  *
 ;       *                                                              *
-;       *  11.11.2026                                                  *
+;       *  27.12.2026                                                  *
 ;       *                                                              *
 ;       *  LW A: Praecitronic RAM-Disk 256 - 2048 KByte                *
 ;       *  LW B: Floppylaufwerk MFM1.6 780/800 KByte                   *
@@ -55,6 +55,17 @@ CPMMOD  EQU  1            ;CP/M - Mode
 ;
 IV      EQU  0FF80H       ;Interrupt-Vektoren von 0xFF80 bis 0xFF9F
 ;
+;Ohne Floppy liegen CCP + BDOS im letzten Track (255) der RAM-Disk.
+;Dieser Track (8K) darf dann nicht fuer Dateien benutzt werden.
+;
+IFDEF FLOPPY
+RSV1K   EQU  0            ;reservierte 1K-Bloecke am RAM-Disk Ende
+RSV2K   EQU  0            ;reservierte 2K-Bloecke am RAM-Disk Ende
+ELSE
+RSV1K   EQU  8
+RSV2K   EQU  4
+ENDIF
+;
         .PHASE BIOS
 ;
         JP   BOOT
@@ -83,28 +94,6 @@ BIOSWB: JP   WBOOT
         JP   0000H
         ENDIF
         JP   0000H        ;3. User-Befehl
-;
-SELDSK: LD   HL,0         ;HL=0 --> kein LW
-        LD   A,(NDISK)    ;Anzahl der LW
-        LD   E,A
-        LD   A,C          ;C = akt. LW
-        CP   E
-        RET  NC           ;akt. LW >= NDISK
-        LD   (DRIVE),A    ;Merker fuer akt. LW
-        CP   0            ;RAM-Disk?
-        JR   Z,SELDS1
-        IFDEF FLOPPY
-        DEC  A
-        LD   (UNIT),A     ;Floppy-Drive 0=780K, 1=800K
-        ENDIF
-SELDS1: LD   L,C
-        ADD  HL,HL
-        ADD  HL,HL
-        ADD  HL,HL
-        ADD  HL,HL
-        LD   DE,DPH
-        ADD  HL,DE        ;zugeordneter DPH --> HL
-        RET
 ;
 SECTRN: LD   H,0          ;CP/A-Routine fuer 8 Bit
         LD   L,C
@@ -147,6 +136,53 @@ $INCLUDE RAMDISK.INC
         .PRINTX '--> CONSOLE'
 $INCLUDE CONSOLE.INC
 ;
+SELDSK: LD   HL,0         ;HL=0 --> kein LW
+        LD   A,(NDISK)    ;Anzahl der LW
+        LD   E,A
+        LD   A,C          ;C = akt. LW
+        CP   E
+        RET  NC           ;akt. LW >= NDISK
+        LD   L,C
+        ADD  HL,HL
+        ADD  HL,HL
+        ADD  HL,HL
+        ADD  HL,HL
+        LD   DE,DPH
+        ADD  HL,DE        ;zugeordneter DPH --> HL
+        IFDEF FLOPPY
+;
+;Das physische Geraet wird aus dem DPB-Zeiger im DPH bestimmt, da der
+;CCP-Befehl SWAP die DPH's der Laufwerke vertauscht.
+;
+        PUSH HL
+        LD   DE,10        ;Offset DPB-Zeiger im DPH
+        ADD  HL,DE
+        LD   E,(HL)
+        INC  HL
+        LD   D,(HL)       ;DE = DPB-Adresse
+        LD   C,0          ;0 = RAM-Disk
+        LD   HL,DPB0
+        AND  A
+        SBC  HL,DE
+        JR   Z,SELDS1
+        INC  C            ;1 = Floppy-Drive 0
+        LD   HL,DPB1
+        AND  A
+        SBC  HL,DE
+        JR   Z,SELDS1
+        INC  C            ;2 = Floppy-Drive 1
+SELDS1: POP  HL
+        LD   A,C
+        LD   (DRIVE),A    ;Merker fuer akt. (physisches) LW
+        OR   A            ;RAM-Disk?
+        RET  Z
+        DEC  A
+        LD   (UNIT),A     ;Floppy-Drive 0=780K, 1=800K
+        ELSE
+        LD   (DRIVE),A    ;Merker fuer akt. LW
+        ENDIF
+        RET
+;
 WRITE:  LD   A,(DRIVE)
         CP   0
         JP   Z,WRRDSK
@@ -171,14 +207,24 @@ READ:   LD   A,(DRIVE)
 ;
 LIST:   JP   CONOUT
 ;
-LISTST: LD   A,0          ;nicht bereit
+LISTST: LD   A,0FFH       ;immer bereit (LIST --> CONOUT)
         RET
 ;
 PUNCH:  JP   CONOUT
 ;
 READER: JP   CONIN
 ;
-DERROR: LD   HL,TEXT2
+DERROR:
+        IFDEF FLOPPY
+        XOR  A            ;offenen HST-Sector verwerfen, sonst
+        LD   (BLTEST),A   ;Endlosschleife WBOOT-WRITE4-DERROR
+        LD   HL,CTAB
+        LD   (FDCCOM),HL
+        LD   A,(LWBYTE)   ;Warmstart mit LW A:, sonst scheitert
+        AND  0F0H         ;das Anmelden des defekten LW erneut
+        LD   (LWBYTE),A
+        ENDIF
+RDERR:  LD   HL,TEXT2     ;Einsprung fuer RAM-Disk Fehler
         CALL OUTTXT
 ERROR:  LD   HL,TEXT3
         CALL OUTTXT
@@ -201,7 +247,7 @@ TXTEND: POP  BC
         RET
 ;
 TEXT1:  DEFB 0CH,1BH,03H,0BH
-        DEFM ' CP/M 2.2  Version 1.53 fuer den AC1-2010 '
+        DEFM ' CP/M 2.2  Version 1.54 fuer den AC1-2010 '
         DEFB 0DH,0AH,0AH,0AH
         DEFM 'A:RAM-Disk '
         DEFB 00H
@@ -260,7 +306,7 @@ DPB0:   DEFW 64           ;64 Sectoren/Track (Rec/Trk) = 8 Kbyte/Track
         DEFB 3            ;Blockgroesse = 1 Kbyte
         DEFB 7
         DEFB 0            ;8-Bit Blockadressen im FCB/DIR, da weniger als 255 Bloecke
-        DEFW 247          ;248 * 1 Kbyte-Bloecke  -> 256k-8k(System)=248k(CP/M) ( - 2k(DIR) -> 246k (NETTO f. Daten))
+        DEFW 247-RSV1K    ;248 * 1 Kbyte-Bloecke  -> 256k-8k(System)=248k(CP/M) ( - 2k(DIR) -> 246k (NETTO f. Daten))
         DEFW 63           ;64 DIR - Eintaege
         DEFW 0C0H         ;2 DIR-Bloecke
         DEFW 0            ;weil nichtwechselbares Medium
@@ -307,7 +353,7 @@ DP512:  DEFW 64           ;64 Sectoren/Track (Rec/Trk) = 8 Kbyte/Track
         DEFB 4            ;Blockgroesse = 2 Kbyte
         DEFB 15
         DEFB 1            ;8-Bit Blockadressen im FCB/DIR, da weniger als 255 Bloecke
-        DEFW 251          ;252 * 2 Kbyte-Bloecke  -> 512k-8k(System)=504k(CP/M) ( - 2k(DIR) -> 502k (NETTO f. Daten))
+        DEFW 251-RSV2K    ;252 * 2 Kbyte-Bloecke  -> 512k-8k(System)=504k(CP/M) ( - 2k(DIR) -> 502k (NETTO f. Daten))
         DEFW 63           ;64 DIR - Eintaege
         DEFW 080H         ;1 DIR-Block
         DEFW 0            ;weil nichtwechselbares Medium
@@ -318,7 +364,7 @@ DP1024: DEFW 64           ;64 Sectoren/Track (Rec/Trk) = 8 Kbyte/Track
         DEFB 4            ;Blockgroesse = 2 Kbyte
         DEFB 15
         DEFB 0            ;16-Bit Blockadressen im FCB/DIR, da mehr als 255 Bloecke
-        DEFW 507          ;508 * 2 Kbyte-Bloecke  -> 1024k-8k(System)=1016k(CP/M) ( - 4k(DIR) -> 1012k (NETTO f. Daten))
+        DEFW 507-RSV2K    ;508 * 2 Kbyte-Bloecke  -> 1024k-8k(System)=1016k(CP/M) ( - 4k(DIR) -> 1012k (NETTO f. Daten))
         DEFW 127          ;128 DIR - Eintraege -> bei 64 DIR-Eintraegen bekommt man die RAM-Disk nicht voll
         DEFW 0C0H         ;2 DIR-Bloecke
         DEFW 0            ;weil nichtwechselbares Medium
@@ -329,7 +375,7 @@ DP2048: DEFW 64           ;64 Sectoren/Track (Rec/Trk) = 8 Kbyte/Track
         DEFB 4            ;Blockgroesse = 2 Kbyte
         DEFB 15
         DEFB 0            ;16-Bit Blockadressen im FCB/DIR, da mehr als 255 Bloecke
-        DEFW 1019         ;1020 * 2 Kbyte-Bloecke  -> 2048k-8k(System)=2040k(CP/M) ( - 8k(DIR) -> 2032k (NETTO f. Daten))
+        DEFW 1019-RSV2K   ;1020 * 2 Kbyte-Bloecke  -> 2048k-8k(System)=2040k(CP/M) ( - 8k(DIR) -> 2032k (NETTO f. Daten))
         DEFW 255          ;256 DIR - Eintraege
         DEFW 0F0H         ;4 DIR-Bloecke
         DEFW 0            ;weil nichtwechselbares Medium
@@ -372,9 +418,9 @@ DIRBF:  DEFS 80H,0
 ALL0:   DEFS 128,0        ;Anzahl der Bit's = Anzahl der
 IFDEF FLOPPY
 ALL1:   DEFS 50,0         ;Bloecke, die zu verwalten sind
-CHK1:   DEFS 32,0         ;= CKS im DPB = DIR-Entrys/4
+CHK1:   DEFS 48,0         ;= CKS im DPB = DIR-Entrys/4 (800K: 48)
 ALL2:   DEFS 50,0         ;Bloecke, die zu verwalten sind
-CHK2:   DEFS 32,0         ;= CKS im DPB = DIR-Entrys/4
+CHK2:   DEFS 48,0         ;= CKS im DPB = DIR-Entrys/4 (800K: 48)
 ENDIF
 ;
 SAVSTK: DEFS 80H,0
@@ -385,4 +431,4 @@ BIOSTK:
         .DEPHASE
         END
 ;
-
+

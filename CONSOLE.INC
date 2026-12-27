@@ -4,7 +4,7 @@
 ;       *                         *
 ;       ***************************
 ;
-;11.11.2026
+;26.12.2026
 ;
 CURSOR  EQU  5FH          ;Cursorsymbol "_"
 ;
@@ -114,7 +114,7 @@ CUHOME: LD   HL,17FFH
         LD   (CURSP),HL
         JP   COEND
 ;
-BEEP:   LD   C,0FFH
+BEEP:   LD   C,0FEH       ;gerade Anzahl, PB0/PB6 bleiben erhalten
 BEEP0:  LD   B,90H
 BEEP1:  DJNZ BEEP1
         IN   A,(PIO1BD)
@@ -195,11 +195,13 @@ COEND1: EX   DE,HL
         EX   DE,HL
         LD   (CURSP),HL
         JR   C,COEND
+        LD   DE,40H       ;eine Zeile hoch, Spalte bleibt
+        ADD  HL,DE
+        LD   (CURSP),HL
         LD   HL,17BFH
         LD   DE,17FFH
         LD   BC,07C0H
         LDDR              ;Bild rollen
-        LD   (CURSP),DE
         EX   DE,HL
         INC  L
 SPACE3: DEC  L

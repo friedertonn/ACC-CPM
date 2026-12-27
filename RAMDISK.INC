@@ -4,7 +4,7 @@
 ;       *                       *
 ;       *************************
 ;
-;10.04.2024
+;26.12.2026
 ;
 ;Die RAM-Disk hat eine Organisation von 256 Tracks
 ;und 64 Sectoren/Track (8K / Track).
@@ -38,7 +38,7 @@ RDARI:  LD   A,(TRACK)    ;TTTTTTTT
         LD   L,A
         LD   A,(SECTOR)   ;00SSSSSS
         AND  A
-        JP   Z,DERROR     ;Zugriff auf Sektor 0
+        JP   Z,RDERR      ;Zugriff auf Sektor 0
         LD   E,A
         DEC  E            ;CP/A beginnt mit Sektor 1
         XOR  A
@@ -238,7 +238,7 @@ RDTST3: XOR  A
         JR   Z,RDTST4     ;2048(B=4),1024(B=3),512(B=2),256(B=1)
         SRL  D            ;0 --> D7 --> D0 --> CY
         DJNZ RDTST3
-        JP   DERROR       ;Fehler: hier stimmt was nicht!
+        JP   RDERR        ;Fehler: hier stimmt was nicht!
 ;
 RDTST4: LD   HL,RDSIZE
         DEC  B

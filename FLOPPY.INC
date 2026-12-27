@@ -4,7 +4,7 @@
 ;       *                     *
 ;       ***********************
 ;
-;14.11.2025
+;26.12.2026
 ;
 ;Sectorberechnung Floppy
 ;-----------------------
@@ -118,9 +118,9 @@ WRFLO:  DI
         PUSH DE
         PUSH BC
         PUSH BC           ;C=1->Direktory schreiben
-        CALL INITFL       ;Floppy initialisieren
         XOR  A            ;Fehlermeldung loeschen
-        LD   (RWTEST),A
+        LD   (RWTEST),A   ;(vor INITFL, dort evtl. WRITE4)
+        CALL INITFL       ;Floppy initialisieren
         CALL CPSEC        ;Vergleich Sector
         PUSH DE           ;Position im HST-Puffer
         LD   B,0
@@ -135,6 +135,9 @@ WRITE1: CALL CPLW3        ;restl. Verleich
         JR   Z,WRITE3     ;weder lesen noch schr.
         CALL WRITE4       ;alten HST-Sector schr.
 WRITE2: CALL R8272        ;neuen HST-Sector lesen
+        LD   A,(CTAB)     ;0 = Lesefehler, Puffer ungueltig
+        OR   A
+        JR   Z,WRERR      ;nicht zurueckschreiben!
         LD   HL,CTAB      ;Werte merken
         LD   DE,CTAB2
         LD   BC,9         ;9 Kommandobytes
@@ -147,13 +150,17 @@ WRITE3: POP  DE           ;Pos. im HST-Sector
         LDIR
         POP  AF           ;C=1 bei UP-Aufruf?
         CALL C,WRITE4
-        LD   A,(RWTEST)   ;fuer Fehlertest
+WRITE5: LD   A,(RWTEST)   ;fuer Fehlertest
         POP  BC
         POP  DE
         POP  HL
         LD   SP,(SAVSTK)
         EI
         RET
+;
+WRERR:  POP  DE           ;Stack bereinigen
+        POP  AF
+        JR   WRITE5       ;Rueckkehr mit Fehler
 ;
 ;HST-Sector schreiben
 ;--------------------
@@ -179,9 +186,10 @@ RDFLO:  DI
         PUSH HL
         PUSH DE
         PUSH BC
+        XOR  A            ;Fehlermeldung loeschen
+        LD   (RWTEST),A
         CALL INITFL       ;Floppy initialisieren
-        CALL WRITE4       ;HST-Sec. schr. (A=0 bei
-        LD   (RWTEST),A   ;fehlerfreiem schreiben)
+        CALL WRITE4       ;HST-Sec. schr. (Fehler --> RWTEST)
         CALL CPSEC
         PUSH DE
         LD   B,0
@@ -223,14 +231,19 @@ MOTOR1: SET  3,(HL)
 MOTOR0: LD   A,(HL)
         OUT  (DL175),A
         POP  HL
+        LD   DE,1200H     ;Timeout, ca. 10 s bei 2 MHz
 ONLOOP: CALL REGDEL
         LD   BC,0204H     ;LW-Status
         CALL WCOM
         CALL DELAY
         IN   A,(DFDC)     ;ST3
         BIT  5,A          ;LW ready?
-        JR   Z,ONLOOP     ;Drehzahl zu klein
-        RET
+        RET  NZ           ;ja
+        DEC  DE           ;Drehzahl zu klein
+        LD   A,D
+        OR   E
+        JR   NZ,ONLOOP
+        JP   DERROR       ;keine Diskette / LW nicht bereit
 ;
 ;Motor ausschalten
 ;-----------------
@@ -271,7 +284,10 @@ SDS:    LD   BC,0204H
 ;---------------
 ;Kommando:0FH+UNIT+TRACK
 ;
-SEEK:   LD   A,(TRACK)    ;>Spur 80?
+SEEK:   LD   HL,(FDCCOM)  ;Spur des aktiven Kommandos
+        INC  HL           ;(CTAB oder CTAB2)
+        INC  HL
+        LD   A,(HL)       ;>Spur 80?
         CP   80
         JP   NC,DERROR
         LD   BC,030FH
@@ -414,7 +430,8 @@ INITFL: LD   A,(DRIVE)    ;Floppy initialisieren
 INITF1: LD   A,(FLFLAG)
         BIT  1,A          ;Drive_1 bereits initialisiert?
         RET  NZ           ;ja
-INITF2: CALL MOTON
+INITF2: CALL WRITE4       ;offenen HST-Sector (anderes LW) schr.
+        CALL MOTON
         LD   HL,STAB-1    ;Parameter laden
         LD   BC,0303H     ;3 Kommandos
         CALL WCOM1        ;03H+0E1H+33H
@@ -486,7 +503,9 @@ RWOP:   PUSH BC
         POP  BC
         JR   Z,RWEND
         DJNZ RWOP
-        LD   A,1          ;ERROR
+        XOR  A
+        LD   (CTAB),A     ;Puffer ungueltig
+        INC  A            ;ERROR
 RWEND:  LD   HL,RWTEST
         OR   (HL)
         LD   (HL),A
@@ -514,4 +533,4 @@ RWTEST: DEFS 1,0          ;fuer Fehlermeldungen
 FLFLAG: DEFB 0            ;Init.-Flag fuer Floppy
 FDMA:   DEFS 400H,0       ;Host-Sector
 ;
-
+
