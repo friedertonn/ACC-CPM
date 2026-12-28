@@ -24,13 +24,13 @@ SUBMIT BIOS
 
 Kompilierte Binärdateien sind im Verzeichnis https://github.com/friedertonn/ACC-CPM/releases abgelegt.
 
-**CPM54.Z80** ist die Standard-Version und wird aus dem AC1-Monitor mit dem Befehl J E600 gestartet.
+**ACCPM.Z80** ist die Standard-Version und wird aus dem AC1-Monitor mit dem Befehl J E600 gestartet.
 Sie setzt voraus, dass in der RAM-Disk oder auf den Disketten bereits Dateien gespeichert sind.
 ```
 J E600
 ```
 
-**CPM54FC.Z80** ist die Version mit eingebauten FileCommander. 
+**ACCPMFC.Z80** ist die Version mit eingebauten FileCommander. 
 Diese Version kann verwendet werden, um benötigte Dateien vom USB-Stick zu laden. 
 ```
 J E600
@@ -38,7 +38,7 @@ SAVE 90 FC.COM
 FC
 ```
 
-**CPM54RD.Z80** ist eine Minimal-Version ohne Unterstützung von Floppy-Laufwerken. Die Größe des TPA beträgt hier 56KByte.
+**ACCPMRD.Z80** ist eine Minimal-Version ohne Unterstützung von Floppy-Laufwerken. Die Größe des TPA beträgt hier 56KByte.
 ```
 J F600
 ```
