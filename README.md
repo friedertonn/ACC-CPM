@@ -30,7 +30,7 @@ Sie setzt voraus, dass in der RAM-Disk oder auf den Disketten bereits Dateien ge
 J E600
 ```
 
-**ACCPMFC.Z80** ist die Version mit eingebauten FileCommander. 
+**ACCPM-FC.Z80** ist die Version mit eingebauten FileCommander. 
 Diese Version kann verwendet werden, um benötigte Dateien vom USB-Stick zu laden. 
 ```
 J E600
@@ -38,7 +38,7 @@ SAVE 90 FC.COM
 FC
 ```
 
-**ACCPMRD.Z80** ist eine Minimal-Version ohne Unterstützung von Floppy-Laufwerken. Die Größe des TPA beträgt hier 56KByte.
+**ACCPM-RD.Z80** ist eine Minimal-Version ohne Unterstützung von Floppy-Laufwerken. Die Größe des TPA beträgt hier 56KByte.
 ```
 J F600
 ```
